@@ -38,7 +38,7 @@ export function Results() {
     <Page>
       <p className="text-ink-soft">
         {cityName(request.station)}, {request.mode === "retrofit" ? "upgrading a current house" : "building new"},{" "}
-        {request.plot_facing ? `facing ${facingName(request.plot_facing).toLowerCase()}` : "direction left to ClimatePlot"}, AC{" "}
+        {request.plot_facing ? `facing ${facingName(request.plot_facing).toLowerCase()}` : "direction left to Climate Plot"}, AC{" "}
         {behaviourTitle(request.behaviour).toLowerCase()}, budget {formatPkr(request.budget_pkr)}.{" "}
         <Link to={editLink} className="font-semibold text-shade underline underline-offset-2">
           Change

@@ -19,7 +19,7 @@ export function Layout() {
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-8 gap-y-2 px-5 py-4">
           <Link to="/" className="text-xl font-extrabold [font-variation-settings:'wdth'_125]">
-            ClimatePlot
+            Climate Plot
           </Link>
           <nav aria-label="Main">
             <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
