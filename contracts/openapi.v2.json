@@ -1,0 +1,980 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ClimatePlot",
+    "version": "2.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meta": {
+      "get": {
+        "summary": "Meta",
+        "operationId": "meta_api_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recommend": {
+      "post": {
+        "summary": "Recommend",
+        "operationId": "recommend_api_recommend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pareto": {
+      "get": {
+        "summary": "Pareto",
+        "operationId": "pareto_api_pareto_get",
+        "parameters": [
+          {
+            "name": "station",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ISB",
+                "LHR",
+                "KHI"
+              ],
+              "type": "string",
+              "title": "Station"
+            }
+          },
+          {
+            "name": "behaviour",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "B0",
+                "B1",
+                "B2",
+                "B3"
+              ],
+              "type": "string",
+              "title": "Behaviour"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "new_build",
+                "retrofit"
+              ],
+              "type": "string",
+              "default": "new_build",
+              "title": "Mode"
+            }
+          },
+          {
+            "name": "plot_facing",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "N",
+                    "NE",
+                    "E",
+                    "SE",
+                    "S",
+                    "SW",
+                    "W",
+                    "NW"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plot Facing"
+            }
+          },
+          {
+            "name": "current_wwr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Current Wwr"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/geometry/{design_key}": {
+      "get": {
+        "summary": "Geometry",
+        "operationId": "geometry_api_geometry__design_key__get",
+        "parameters": [
+          {
+            "name": "design_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Design Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compare-cities": {
+      "post": {
+        "summary": "Compare",
+        "operationId": "compare_api_compare_cities_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/revisions/preview": {
+      "post": {
+        "summary": "Preview",
+        "operationId": "preview_api_revisions_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Revision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CityRequest": {
+        "properties": {
+          "station": {
+            "type": "null",
+            "title": "Station"
+          },
+          "behaviour": {
+            "type": "string",
+            "enum": [
+              "B0",
+              "B1",
+              "B2",
+              "B3"
+            ],
+            "title": "Behaviour"
+          },
+          "budget_pkr": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Budget Pkr"
+          },
+          "floor_area": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Area"
+          },
+          "area_unit": {
+            "type": "string",
+            "enum": [
+              "m2",
+              "ft2"
+            ],
+            "title": "Area Unit",
+            "default": "m2"
+          },
+          "budget_scope": {
+            "type": "string",
+            "const": "upgrade",
+            "title": "Budget Scope",
+            "default": "upgrade"
+          },
+          "mode": {
+            "type": "string",
+            "const": "new_build",
+            "title": "Mode",
+            "default": "new_build"
+          },
+          "plot_facing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "NE",
+                  "E",
+                  "SE",
+                  "S",
+                  "SW",
+                  "W",
+                  "NW"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plot Facing"
+          },
+          "current_wwr": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  0.15,
+                  0.25,
+                  0.4
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Wwr"
+          },
+          "include_ac_choice": {
+            "type": "boolean",
+            "title": "Include Ac Choice",
+            "default": false
+          },
+          "include_pv": {
+            "type": "boolean",
+            "title": "Include Pv",
+            "default": false
+          },
+          "tariff_pkr_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Pkr Per Kwh"
+          },
+          "buyback_pkr_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyback Pkr Per Kwh"
+          },
+          "cop_cool": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cop Cool"
+          },
+          "tariff_escalation_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": -100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Escalation Pct"
+          },
+          "discount_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": -100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Rate Pct"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cpsat",
+              "exhaustive",
+              "greedy",
+              "rules"
+            ],
+            "title": "Method",
+            "default": "cpsat"
+          },
+          "objective": {
+            "type": "string",
+            "enum": [
+              "annual_net_cost",
+              "grid_kwh"
+            ],
+            "title": "Objective",
+            "default": "annual_net_cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "behaviour",
+          "budget_pkr"
+        ],
+        "title": "CityRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "RecommendRequest": {
+        "properties": {
+          "station": {
+            "type": "string",
+            "enum": [
+              "ISB",
+              "LHR",
+              "KHI"
+            ],
+            "title": "Station"
+          },
+          "behaviour": {
+            "type": "string",
+            "enum": [
+              "B0",
+              "B1",
+              "B2",
+              "B3"
+            ],
+            "title": "Behaviour"
+          },
+          "budget_pkr": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Budget Pkr"
+          },
+          "floor_area": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Area"
+          },
+          "area_unit": {
+            "type": "string",
+            "enum": [
+              "m2",
+              "ft2"
+            ],
+            "title": "Area Unit",
+            "default": "m2"
+          },
+          "budget_scope": {
+            "type": "string",
+            "const": "upgrade",
+            "title": "Budget Scope",
+            "default": "upgrade"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "new_build",
+              "retrofit"
+            ],
+            "title": "Mode",
+            "default": "new_build"
+          },
+          "plot_facing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "NE",
+                  "E",
+                  "SE",
+                  "S",
+                  "SW",
+                  "W",
+                  "NW"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plot Facing"
+          },
+          "current_wwr": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  0.15,
+                  0.25,
+                  0.4
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Wwr"
+          },
+          "include_ac_choice": {
+            "type": "boolean",
+            "title": "Include Ac Choice",
+            "default": false
+          },
+          "include_pv": {
+            "type": "boolean",
+            "title": "Include Pv",
+            "default": false
+          },
+          "tariff_pkr_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Pkr Per Kwh"
+          },
+          "buyback_pkr_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyback Pkr Per Kwh"
+          },
+          "cop_cool": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cop Cool"
+          },
+          "tariff_escalation_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": -100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Escalation Pct"
+          },
+          "discount_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": -100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Rate Pct"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cpsat",
+              "exhaustive",
+              "greedy",
+              "rules"
+            ],
+            "title": "Method",
+            "default": "cpsat"
+          },
+          "objective": {
+            "type": "string",
+            "enum": [
+              "annual_net_cost",
+              "grid_kwh"
+            ],
+            "title": "Objective",
+            "default": "annual_net_cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station",
+          "behaviour",
+          "budget_pkr"
+        ],
+        "title": "RecommendRequest"
+      },
+      "Revision": {
+        "properties": {
+          "station": {
+            "type": "string",
+            "enum": [
+              "ISB",
+              "LHR",
+              "KHI"
+            ],
+            "title": "Station"
+          },
+          "behaviour": {
+            "type": "string",
+            "enum": [
+              "B0",
+              "B1",
+              "B2",
+              "B3"
+            ],
+            "title": "Behaviour"
+          },
+          "budget_pkr": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Budget Pkr"
+          },
+          "floor_area": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Area"
+          },
+          "area_unit": {
+            "type": "string",
+            "enum": [
+              "m2",
+              "ft2"
+            ],
+            "title": "Area Unit",
+            "default": "m2"
+          },
+          "budget_scope": {
+            "type": "string",
+            "const": "upgrade",
+            "title": "Budget Scope",
+            "default": "upgrade"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "new_build",
+              "retrofit"
+            ],
+            "title": "Mode",
+            "default": "new_build"
+          },
+          "plot_facing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "N",
+                  "NE",
+                  "E",
+                  "SE",
+                  "S",
+                  "SW",
+                  "W",
+                  "NW"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plot Facing"
+          },
+          "current_wwr": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  0.15,
+                  0.25,
+                  0.4
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Wwr"
+          },
+          "include_ac_choice": {
+            "type": "boolean",
+            "title": "Include Ac Choice",
+            "default": false
+          },
+          "include_pv": {
+            "type": "boolean",
+            "title": "Include Pv",
+            "default": false
+          },
+          "tariff_pkr_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Pkr Per Kwh"
+          },
+          "buyback_pkr_per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyback Pkr Per Kwh"
+          },
+          "cop_cool": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cop Cool"
+          },
+          "tariff_escalation_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": -100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Escalation Pct"
+          },
+          "discount_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": -100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Rate Pct"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cpsat",
+              "exhaustive",
+              "greedy",
+              "rules"
+            ],
+            "title": "Method",
+            "default": "cpsat"
+          },
+          "objective": {
+            "type": "string",
+            "enum": [
+              "annual_net_cost",
+              "grid_kwh"
+            ],
+            "title": "Objective",
+            "default": "annual_net_cost"
+          },
+          "accepted_design_key": {
+            "type": "string",
+            "title": "Accepted Design Key"
+          },
+          "requested_wwr": {
+            "type": "number",
+            "enum": [
+              0.15,
+              0.25,
+              0.4
+            ],
+            "title": "Requested Wwr"
+          },
+          "max_bill_increase_pkr": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Bill Increase Pkr"
+          },
+          "max_bill_increase_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Bill Increase Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station",
+          "behaviour",
+          "budget_pkr",
+          "accepted_design_key",
+          "requested_wwr"
+        ],
+        "title": "Revision"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
