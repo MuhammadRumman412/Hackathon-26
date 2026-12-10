@@ -23,3 +23,25 @@ For a revision, POST the original request to `/api/revisions/preview` with the a
 ## Reproduce the simulation table
 
 Install `pvlib==0.16.1 pandas==3.1.2 numpy==2.5.5` in a Python 3.13 environment. Download the three TMYx archives listed in `data/engine/weather.json`, extract the named EPW from each and name it `<city>_2009-2023.epw`. Run `python -m src.generate /path/to/epw-directory` from the repo root. The generator verifies all EPW hashes before using them. It records annual thermal heating and cooling in kWh, other electricity in kWh and peak hourly sensible cooling in kW. The API applies the requested cooling COP and fixed heating COP of 3 to those loads. OR-Tools CP-SAT selects a feasible catalogue entry using the requested objective, then breaks ties by spend and design key.
+
+## Google Earth Engine weather and Google Cloud serving
+
+The Earth Engine build reads Copernicus ERA5-Land hourly reanalysis at each city's coordinates. It uses 2 m air temperature and hourly downward shortwave radiation. The model converts kelvin to °C and hourly J/m² to mean W/m², then estimates direct and diffuse light using pvlib's Erbs model at the midpoint of the hour. Daily household schedules use Pakistan local time. Each city must have every hour of the same non-leap calendar year. Results describe that year's gridded weather (roughly 11 km), including in coastal Karachi. They are not typical-year station estimates. [Earth Engine dataset and attribution](https://developers.google.com/earth-engine/datasets/catalog/ECMWF_ERA5_LAND_HOURLY)
+
+To rebuild, use Python 3.13, a registered Earth Engine project with the API enabled, and Application Default Credentials authorized for that project. Set `PROJECT_ID` to its ID. The command replaces the catalogue after all three cities finish. Restart the API to load it. The checked-in catalogue retains its TMYx inputs until a real Earth Engine build is published. Inspect `GET /api/meta` → `weather` to identify the source and period actually served. [Earth Engine authentication](https://developers.google.com/earth-engine/guides/auth)
+
+```sh
+python -m pip install -r src/requirements-weather.txt
+gcloud auth application-default login
+python -m src.generate --earth-engine-project "$PROJECT_ID" --year 2023
+```
+
+For an ERA5-Land catalogue, the attribution is “Contains modified Copernicus Climate Change Service Information [weather year].” Neither the European Commission nor ECMWF is responsible for uses of these data.
+
+Firebase Hosting serves the website and forwards `/api/**` to Cloud Run in Mumbai. Cloud Run runs the FastAPI service with the precomputed catalogue and Google OR-Tools. The request path requires no Earth Engine credentials. Deploy to a billing-enabled Firebase/Google Cloud project when authorized. The Cloud Build and Artifact Registry steps used by source deployment can incur charges. [Cloud Run source deployment](https://cloud.google.com/run/docs/deploying-source-code) · [Firebase Hosting integration](https://firebase.google.com/docs/hosting/cloud-run)
+
+```sh
+gcloud run deploy climateplot-api --source . --project "$PROJECT_ID" --region asia-south1 --allow-unauthenticated --min-instances 0 --max-instances 2
+(cd frontend && npm ci && VITE_BASE=/ VITE_API_BASE=/api npm run build)
+firebase deploy --only hosting --project "$PROJECT_ID"
+```
