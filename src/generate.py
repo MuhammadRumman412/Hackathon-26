@@ -6,7 +6,9 @@ import csv
 import hashlib
 import itertools
 import json
-import sys
+import argparse
+import tempfile
+from functools import partial
 import numpy as np
 import pandas as pd
 import pvlib
@@ -21,8 +23,8 @@ AZ = [180, 90, 0, 270]
 
 
 @lru_cache(None)
-def weather(city, period="2009-2023"):
-    path = Path(sys.argv[1]) / f"{city}_{period}.epw"
+def weather(city, directory, period="2009-2023"):
+    path = directory / f"{city}_{period}.epw"
     manifest = json.loads((ROOT / "data/engine/weather.json").read_text())
     expected = next(row["sha256"] for row in manifest if row["city"] == city)
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
@@ -37,8 +39,8 @@ def weather(city, period="2009-2023"):
     return df, meta, sun
 
 
-def gains(city, d, period="2009-2023", occupants=4):
-    df, meta, sun = weather(city, period)
+def gains(weather_data, d, occupants=4):
+    df, _, sun = weather_data
     alt = np.radians(sun.apparent_elevation.to_numpy())
     az = sun.azimuth.to_numpy()
     solar = np.zeros(8760)
@@ -100,10 +102,11 @@ def gains(city, d, period="2009-2023", occupants=4):
     )
 
 
-def generate():
+def generate(load_weather, output, source, period):
     rows = []
     for city, station in zip(CITIES, ("ISB", "LHR", "KHI")):
-        df, _, _ = weather(city)
+        weather_data = load_weather(city)
+        df, _, _ = weather_data
         hour = df.index.hour.to_numpy()
         outdoor = df.temp_air.to_numpy()
         schedules = {
@@ -115,7 +118,7 @@ def generate():
             range(0, 360, 45), (0.15, 0.25, 0.40), (0, 0.05), (0, 0.75)
         ):
             d = dict(orientation=rotation, wwr=wwr, insulation=ins, shade=shade)
-            g = gains(city, d)
+            g = gains(weather_data, d)
             h = (
                 g["uw"] * sum(WALLS) * (1 - wwr)
                 + g["ur"] * AREA
@@ -151,15 +154,53 @@ def generate():
                         round(cool, 4),
                         round((g["lights"] + g["plugs"]).sum() / 1000, 4),
                         round(peak, 4),
+                        source,
+                        period,
                     ]
                 )
-    with (ROOT / "data/engine/annual.csv").open("w", newline="") as stream:
+    with tempfile.NamedTemporaryFile(
+        mode="w", dir=output.parent, newline="", delete=False
+    ) as stream:
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(
-            ["station", "behaviour", "key", "heat", "cool", "other", "peak"]
+            [
+                "station",
+                "behaviour",
+                "key",
+                "heat",
+                "cool",
+                "other",
+                "peak",
+                "weather_source",
+                "weather_period",
+            ]
         )
         writer.writerows(rows)
+    Path(stream.name).chmod(0o644)
+    Path(stream.name).replace(output)
 
 
 if __name__ == "__main__":
-    generate()
+    parser = argparse.ArgumentParser()
+    origin = parser.add_mutually_exclusive_group(required=True)
+    origin.add_argument("epw_directory", nargs="?", type=Path)
+    origin.add_argument("--earth-engine-project")
+    parser.add_argument("--year", type=int, default=2023)
+    parser.add_argument("--output", type=Path, default=ROOT / "data/engine/annual.csv")
+    args = parser.parse_args()
+    if args.earth_engine_project:
+        from src.earth_engine import COLLECTION, earth_engine_weather
+
+        generate(
+            earth_engine_weather(args.earth_engine_project, args.year),
+            args.output,
+            "Google Earth Engine / " + COLLECTION,
+            str(args.year),
+        )
+    else:
+        generate(
+            partial(weather, directory=args.epw_directory),
+            args.output,
+            "Climate.OneBuilding TMYx",
+            "2009-2023",
+        )

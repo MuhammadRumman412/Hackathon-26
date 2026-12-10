@@ -24,11 +24,23 @@ NOTE = (
     "illustrative ASSUMPTIONS. Calibrated ranges await paired EnergyPlus BENCHMARK data."
 )
 TABLE = defaultdict(dict)
+WEATHER = set()
 with (Path(__file__).resolve().parents[1] / "data/engine/annual.csv").open() as stream:
     for row in csv.DictReader(stream):
+        WEATHER.add(
+            (
+                row.get("weather_source", "Climate.OneBuilding TMYx"),
+                row.get("weather_period", "2009-2023"),
+            )
+        )
         TABLE[row["station"], row["behaviour"]][row["key"]] = tuple(
             float(row[k]) for k in ("heat", "cool", "other", "peak")
         )
+
+
+if len(WEATHER) != 1:
+    raise ValueError("Catalogue must use one common weather source and period")
+WEATHER_SOURCE, WEATHER_PERIOD = next(iter(WEATHER))
 
 
 def options(key):
