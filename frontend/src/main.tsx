@@ -32,7 +32,10 @@ const router = createBrowserRouter([
       },
     ],
   },
-]);
+],
+  // BASE_URL is "/" normally and "/Hackathon-26/" on GitHub Pages.
+  { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/" },
+);
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60_000 } } });
 
