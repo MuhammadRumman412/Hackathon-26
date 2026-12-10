@@ -42,3 +42,21 @@ ClimatePlot uses AI and optimisation algorithms to recommend the **best combinat
 - **Platform:** web app.
 - **Budget:** $0. Free and open-source data, APIs and tools only (team rule).
 - **Team:** 4 people (backend, frontend, floater, + 1), all building with AI agents.
+
+## Repo
+
+- `AGENTS.md` / `CLAUDE.md`: rules every AI agent follows (read first).
+- `contracts/API_V2.md`: the API contract between the website, the API and the Gemini agent.
+- `frontend/`: the website (React 18 + Vite + TypeScript + Tailwind, React Router, TanStack Query).
+
+## Run the website
+
+```bash
+cd frontend
+npm ci
+npm run dev      # http://localhost:5173, proxies /api to http://localhost:8000
+npm run build    # type check + production build into frontend/dist
+npm run lint
+```
+
+Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` or the dev proxy target (`API_PROXY_TARGET`). Until the API is running, the planner works and the results and chat pages show a "service not answering" message.

@@ -1,0 +1,189 @@
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { chat } from "../api/client";
+import type { ChatResponse, NeedField } from "../api/types";
+import { Label } from "../components/Label";
+import { formatPct, formatPkr } from "../lib/format";
+import { requestToQuery } from "../lib/plan";
+import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES } from "../lib/vocab";
+
+type Message = { role: "user"; text: string } | { role: "assistant"; response: ChatResponse };
+
+// Quick replies for the details the assistant still needs. Budget is free text.
+const QUICK_REPLIES: Record<NeedField, string[]> = {
+  station: STATIONS.map((s) => s.city),
+  behaviour: BEHAVIOURS.map((b) => b.title),
+  budget_pkr: [],
+  plot_facing: [...FACINGS.map((f) => f.name), "Don't know"],
+  current_wwr: WINDOW_SIZES.map((w) => w.name),
+};
+
+const EXAMPLES = [
+  "Lahore mein naya ghar bana rahe hain, budget 5 lakh, sirf raat ko bedroom mein AC chalta hai",
+  "We live in Karachi and want to upgrade our house. Both of us work, AC goes on after 6 pm.",
+];
+
+export function Chat() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [locale, setLocale] = useState<"en" | "ur">("en");
+  const [draft, setDraft] = useState("");
+  const send = useMutation({
+    mutationFn: (message: string) => chat({ session_id: sessionId, message, locale }),
+    onSuccess: (response) => {
+      setSessionId(response.session_id);
+      setMessages((m) => [...m, { role: "assistant", response }]);
+    },
+  });
+
+  const submit = (text: string) => {
+    const message = text.trim();
+    if (!message || send.isPending) return;
+    setMessages((m) => [...m, { role: "user", text: message }]);
+    setDraft("");
+    send.mutate(message);
+  };
+
+  const last = messages.at(-1);
+  const needs = last?.role === "assistant" && !send.isPending ? last.response.needs : [];
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col px-5 py-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <h1 className="text-3xl font-bold">Describe your house</h1>
+        <div role="group" aria-label="Reply language" className="flex rounded-md border border-line text-sm">
+          {(["en", "ur"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={locale === l}
+              onClick={() => setLocale(l)}
+              className={`px-3 py-1 ${locale === l ? "bg-shade text-paper" : "text-ink-soft"}`}
+            >
+              {l === "en" ? "English" : <span lang="ur">اردو</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-2 text-ink-soft">
+        Write in English, Urdu or Roman Urdu. The assistant runs the same calculations as the planner, and every
+        number in its reply is checked against them.
+      </p>
+
+      <ol className="mt-8 space-y-5" aria-live="polite">
+        {messages.length === 0 && (
+          <li className="space-y-2">
+            <p className="text-sm text-ink-soft">Try one of these:</p>
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                onClick={() => submit(ex)}
+                className="block w-full rounded-md border border-line bg-paper p-3 text-left hover:border-shade"
+              >
+                {ex}
+              </button>
+            ))}
+          </li>
+        )}
+        {messages.map((m, i) =>
+          m.role === "user" ? (
+            <li key={i} className="ml-auto w-fit max-w-[85%] rounded-lg bg-shade px-4 py-3 text-paper">
+              {m.text}
+            </li>
+          ) : (
+            <li key={i} className="max-w-[92%]">
+              <AssistantMessage response={m.response} />
+            </li>
+          ),
+        )}
+        {send.isPending && <li className="text-ink-soft">Working it out…</li>}
+        {send.isError && (
+          <li role="alert" className="rounded-md border border-alert bg-paper p-3 text-alert">
+            {send.error.message}
+          </li>
+        )}
+      </ol>
+
+      {needs.length > 0 && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {needs.flatMap((n) => QUICK_REPLIES[n]).map((reply) => (
+            <button
+              key={reply}
+              type="button"
+              onClick={() => submit(reply)}
+              className="rounded-full border border-shade px-3 py-1 text-sm text-shade hover:bg-shade-soft"
+            >
+              {reply}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <form
+        className="mt-6 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(draft);
+        }}
+      >
+        <label htmlFor="chat-input" className="sr-only">
+          Your message
+        </label>
+        <input
+          id="chat-input"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="e.g. Islamabad, 3 lakh, AC only at night"
+          autoComplete="off"
+          className="flex-1 rounded-md border border-line bg-paper px-3 py-2"
+        />
+        <button
+          type="submit"
+          disabled={send.isPending || !draft.trim()}
+          className="rounded-md bg-shade px-4 py-2 font-semibold text-paper disabled:bg-line disabled:text-ink-soft"
+        >
+          Send
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function AssistantMessage({ response }: { response: ChatResponse }) {
+  const rec = response.recommendation;
+  return (
+    <div className="rounded-lg border border-line bg-paper px-4 py-3">
+      <p className="whitespace-pre-line">{response.reply}</p>
+      {response.tool_calls.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Calculations used">
+          {response.tool_calls.map((t, i) => (
+            <li key={i} className="rounded bg-bench-soft px-2 py-0.5 text-xs text-bench">
+              used: {t.name}
+            </li>
+          ))}
+        </ul>
+      )}
+      {response.grounding_ok && (
+        <p className="mt-2 text-sm font-semibold text-shade">Checked against calculations ✓</p>
+      )}
+      {rec && (
+        <div className="mt-4 rounded-md bg-shade-soft p-3">
+          <p className="font-semibold">{rec.recommended.option_names.join(", ") || "No upgrades"}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+            Cost {formatPkr(rec.recommended.incremental_cost_pkr_ASSUMPTION)} <Label kind="ASSUMPTION" /> typical
+            saving {formatPct(rec.recommended.saving_range_pct_SIMULATED?.p50 ?? rec.recommended.saving_pct_SIMULATED)}{" "}
+            <Label kind="SIMULATED" />
+          </p>
+          <Link
+            to={`/results?${requestToQuery(rec.inputs)}`}
+            className="mt-2 inline-block text-sm font-semibold text-shade underline"
+          >
+            Open full results
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}

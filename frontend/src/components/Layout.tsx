@@ -1,0 +1,58 @@
+import { Link, NavLink, Outlet } from "react-router-dom";
+import { Disclaimer } from "./Disclaimer";
+
+const NAV = [
+  { to: "/plan", label: "Plan upgrades" },
+  { to: "/chat", label: "Ask in Urdu or English" },
+  { to: "/about-the-science", label: "How we calculate" },
+];
+
+export function Layout() {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-8 gap-y-2 px-5 py-4">
+          <Link to="/" className="text-xl font-extrabold [font-variation-settings:'wdth'_125]">
+            ClimatePlot
+          </Link>
+          <nav aria-label="Main">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
+              {NAV.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className={({ isActive }) =>
+                      isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+      <main id="main" className="flex-1">
+        <Outlet />
+      </main>
+      <footer className="border-t border-line">
+        <div className="mx-auto max-w-6xl space-y-2 px-5 py-6">
+          <Disclaimer />
+          <p className="text-sm text-ink-soft">
+            Built for GDG BuilderSpace 2026 on Google Cloud, Firebase and Gemini.{" "}
+            <Link to="/about-the-science" className="underline underline-offset-2">
+              How we calculate this
+            </Link>
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
