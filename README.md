@@ -60,3 +60,18 @@ npm run lint
 ```
 
 Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` or the dev proxy target (`API_PROXY_TARGET`). Until the API is running, the planner works and the results and chat pages show a "service not answering" message.
+
+## Change the website and put it live
+
+Live site: **https://muhammadrumman412.github.io/Hackathon-26/** (rebuilt automatically on every push to `main` that touches `frontend/`).
+
+1. Keep `npm run dev` running and edit files in `frontend/src/`. http://localhost:5173 updates as you save.
+2. When it looks right, put it live:
+
+   ```bash
+   cd frontend
+   npm run ship -- "What you changed"
+   ```
+
+   `ship` runs lint + build, commits only `frontend/`, pulls the latest `main` (so teammates' work isn't overwritten) and pushes. If lint or build fails, nothing is pushed.
+3. The live site updates about a minute later. Progress: https://github.com/MuhammadRumman412/Hackathon-26/actions

@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "ship": "node scripts/ship.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
