@@ -61,17 +61,18 @@ npm run lint
 
 Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` or the dev proxy target (`API_PROXY_TARGET`). Until the API is running, the planner works and the results and chat pages show a "service not answering" message.
 
-## Change the website and put it live
+## Run the backend
 
-Live site: **https://muhammadrumman412.github.io/Hackathon-26/** (rebuilt automatically on every push to `main` that touches `frontend/`).
+From the repository root, use Python 3.11 or newer.
 
-1. Keep `npm run dev` running and edit files in `frontend/src/`. http://localhost:5173 updates as you save.
-2. When it looks right, put it live:
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r api/requirements-api.txt
+python -m uvicorn api.main:app --port 8000
+```
 
-   ```bash
-   cd frontend
-   npm run ship -- "What you changed"
-   ```
-
-   `ship` runs lint + build, commits only `frontend/`, pulls the latest `main` (so teammates' work isn't overwritten) and pushes. If lint or build fails, nothing is pushed.
-3. The live site updates about a minute later. Progress: https://github.com/MuhammadRumman412/Hackathon-26/actions
+Open [interactive API docs](http://localhost:8000/docs) or start the Vite dev server above.
+The API reads its annual electricity catalogue from disk and works offline.
+For the backend tests, install `pytest httpx` in the same environment and run `python -m pytest -q`.
+See the [backend coverage and examples](contracts/BACKEND.md).
