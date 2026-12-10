@@ -64,6 +64,7 @@ def meta():
         | {"buyback_pkr_per_kwh_ASSUMPTION": None},
         price_provenance={k: "ASSUMPTION (illustrative prototype rate)" for k in RATES},
         floor_area_m2=120,
+        weather=dict(source=engine.WEATHER_SOURCE, period=engine.WEATHER_PERIOD),
         disclaimer=engine.NOTE,
     )
 
