@@ -3,15 +3,18 @@
 import os
 import sys
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import TypeVar
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
 from google import genai
 from google.genai import errors, types
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
-# Free-tier models with their own quotas; work that fails on one model is redone on the next.
-FALLBACKS = ["gemini-3.6-flash", "gemini-2.5-flash"]
+# Free-tier models, each with its own daily quota (only about 20 requests a day for the Flash models),
+# so work that fails on one model is redone on the next. Retired models (404) are skipped the same way.
+FALLBACKS = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"]
 MODELS = list(dict.fromkeys([MODEL, *FALLBACKS]))
 
 T = TypeVar("T")
@@ -46,6 +49,17 @@ def generate(gemini, model, contents, config):
         raise Failed(err) from None
 
 
+def _quota_reset() -> str:
+    """Free-tier daily quotas reset at midnight US Pacific time; say when that is in Pakistan."""
+    try:
+        pacific, karachi = ZoneInfo("America/Los_Angeles"), ZoneInfo("Asia/Karachi")
+    except ZoneInfoNotFoundError:
+        return "at midnight US Pacific time"
+    midnight = (datetime.now(pacific) + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    local = midnight.astimezone(karachi)
+    return f"at {local.hour % 12 or 12} {'am' if local.hour < 12 else 'pm'} Pakistan time"
+
+
 def with_fallback(work: Callable[[str], T]) -> T:
     """Run `work(model)` on each model in turn until one finishes."""
     failures = []
@@ -54,7 +68,10 @@ def with_fallback(work: Callable[[str], T]) -> T:
             return work(model)
         except Failed as err:
             failures.append(err)
-    if all(f.code == 429 for f in failures):
-        raise HTTPException(503, "Gemini's free-tier limit is used up for now. Try again in a minute.")
+    # Out of quota everywhere (retired models aside): say so plainly instead of showing the last model's 404.
+    if any(f.code == 429 for f in failures) and all(f.code in (404, 429) for f in failures):
+        raise HTTPException(
+            503, f"Gemini's free daily limit is used up. It resets {_quota_reset()}; the planner still works meanwhile."
+        )
     last = failures[-1]
     raise HTTPException(502, f"Couldn't reach Gemini ({last.code} {last.status}). Try again in a moment.")

@@ -161,12 +161,25 @@ def test_unavailable_model_falls_back_to_the_next(monkeypatch):
     assert body["model"] == MODELS[1] and body["needs"] == ["station"]
 
 
+QUOTA = (429, "RESOURCE_EXHAUSTED")
+RETIRED = (404, "NOT_FOUND")
+DOWN = (503, "UNAVAILABLE")
+
+
 @pytest.mark.parametrize(
-    "code,status,http,text", [(429, "RESOURCE_EXHAUSTED", 503, "limit"), (503, "UNAVAILABLE", 502, "503 UNAVAILABLE")]
+    "failures,http,text",
+    [
+        ([QUOTA] * len(MODELS), 503, "free daily limit"),
+        # What users hit on 12 Dec: daily quota gone on the Flash models, the last fallback retired (404).
+        ([QUOTA] * (len(MODELS) - 1) + [RETIRED], 503, "free daily limit"),
+        ([DOWN] * len(MODELS), 502, "503 UNAVAILABLE"),
+    ],
 )
-def test_every_model_failing(monkeypatch, code, status, http, text):
-    response = chat(monkeypatch, *[gemini_error(code, status) for _ in MODELS])
+def test_every_model_failing(monkeypatch, failures, http, text):
+    response = chat(monkeypatch, *[gemini_error(*f) for f in failures])
     assert response.status_code == http and text in response.json()["detail"]
+    if http == 503:
+        assert "Pakistan time" in response.json()["detail"]
 
 
 PHOTO = dict(image_base64=base64.b64encode(b"\xff\xd8\xff fake jpeg").decode(), mime_type="image/jpeg")
