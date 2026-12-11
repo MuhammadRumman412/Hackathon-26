@@ -134,7 +134,19 @@ Returns a `climateplot.geometry/v1` document for the 3D model. Schema to be adde
 
 ## `POST /api/agent/chat`
 
-Request: `{ "session_id": "string|null", "message": "string", "locale": "en | ur" }`
+Request:
+
+```json
+{
+  "session_id": "string|null",
+  "message": "string",
+  "locale": "en | ur",
+  "history": [{ "role": "user | assistant", "text": "string" }],
+  "plan": { "inputs": "recommend request", "design_key": "string" }
+}
+```
+
+`history` and `plan` are optional. The server keeps no memory between turns (it runs as serverless functions), so the website sends the conversation so far and the `plan` it got back from the previous reply.
 
 Response:
 
@@ -144,10 +156,25 @@ Response:
   "reply": "string",
   "tool_calls": [{ "name": "recommend_plan", "args": {} }],
   "recommendation": "recommend response | null",
+  "design_change": {
+    "before": "DesignCard",
+    "after": "DesignCard",
+    "bill_delta_pkr_ASSUMPTION": 0.0,
+    "cost_delta_pkr_ASSUMPTION": 0.0,
+    "within_budget": true
+  },
+  "plan": { "inputs": "recommend request", "design_key": "string" },
   "needs": ["station | behaviour | budget_pkr | plot_facing | current_wwr"],
-  "grounding_ok": true
+  "grounding_ok": true,
+  "numbers_checked": 0,
+  "model": "gemini-3.8-flash"
 }
 ```
+
+- Gemini (model from `GEMINI_MODEL`, default `gemini-3.8-flash`) calls these tools, all backed by the same engine as `/recommend`: `recommend_plan`, `preview_design_change` (change facing, window size, insulation or overhang of the current design), `compare_cities`, `compare_facings`, and `ask_user` (fills `needs`).
+- `design_change` is `null` unless the user changed part of the design this turn. `plan` is `null` until a plan exists.
+- `grounding_ok`: every number in `reply` matches a tool result or the conversation (lakh/crore words understood, 1.5% rounding allowed, counts below 13 exempt). On a mismatch the model rewrites once; if it still fails, `grounding_ok` is `false`. `numbers_checked` counts the numbers in `reply`.
+- Errors: `503` with a string `detail` when the server has no `GEMINI_API_KEY` or Gemini's rate limit is hit; `502` when Gemini can't be reached.
 
 ## `GET /api/health`
 

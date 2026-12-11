@@ -4,7 +4,7 @@ The screening model covers Islamabad, Lahore and Karachi. Each city has 96 desig
 
 The hourly thermal model uses a single zone, sensible heat, 20/26 °C setpoints and an adiabatic floor. B0 conditions the house all day, B1 from 18:00 to 08:00, B3 from 18:00 to midnight. Humidity and equipment sizing are outside the model. Annual electricity includes space conditioning, lighting and plug loads. Bills use a flat illustrative tariff. Unit rates in `src/costs.py` are prototype assumptions without supplier quotes. Compare cities using the same rates. The budget covers upgrades only.
 
-The original v1 fixtures and paired EnergyPlus tables were unavailable. The API returns null for calibrated ranges and benchmark savings. The “medium” confidence field follows the contract for a non-benchmark design. B2 requires a bedroom model. Requests for B2, PV, AC equipment choice, other floor areas, total construction budgets or the legacy greedy/rules methods receive 422. Hourly profiles, outage metrics, Gemini chat and saved plan state are outside this release.
+The original v1 fixtures and paired EnergyPlus tables were unavailable. The API returns null for calibrated ranges and benchmark savings. The “medium” confidence field follows the contract for a non-benchmark design. B2 requires a bedroom model. Requests for B2, PV, AC equipment choice, other floor areas, total construction budgets or the legacy greedy/rules methods receive 422. Hourly profiles, outage metrics and saved plan state are outside this release. The Gemini chat agent (`agent/`, `POST /api/agent/chat`) needs `GEMINI_API_KEY` in the server environment; without it the route returns 503.
 
 ## Requests
 

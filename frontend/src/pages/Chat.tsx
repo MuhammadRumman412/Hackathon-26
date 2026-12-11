@@ -2,8 +2,9 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { chat } from "../api/client";
-import type { ChatResponse, NeedField } from "../api/types";
+import type { ChatPlan, ChatResponse, ChatTurn, DesignChange, NeedField } from "../api/types";
 import { Label } from "../components/Label";
+import { designChanges } from "../lib/design";
 import { formatPct, formatPkr } from "../lib/format";
 import { requestToQuery } from "../lib/plan";
 import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES } from "../lib/vocab";
@@ -24,15 +25,25 @@ const EXAMPLES = [
   "We live in Karachi and want to upgrade our house. Both of us work, AC goes on after 6 pm.",
 ];
 
+const TOOL_NAMES: Record<string, string> = {
+  recommend_plan: "planner",
+  preview_design_change: "design change",
+  compare_cities: "city comparison",
+  compare_facings: "facing comparison",
+};
+
 export function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [plan, setPlan] = useState<ChatPlan | null>(null);
   const [locale, setLocale] = useState<"en" | "ur">("en");
   const [draft, setDraft] = useState("");
   const send = useMutation({
-    mutationFn: (message: string) => chat({ session_id: sessionId, message, locale }),
+    mutationFn: ({ message, history }: { message: string; history: ChatTurn[] }) =>
+      chat({ session_id: sessionId, message, locale, history, plan }),
     onSuccess: (response) => {
       setSessionId(response.session_id);
+      setPlan(response.plan);
       setMessages((m) => [...m, { role: "assistant", response }]);
     },
   });
@@ -40,9 +51,13 @@ export function Chat() {
   const submit = (text: string) => {
     const message = text.trim();
     if (!message || send.isPending) return;
+    // The server keeps no memory between turns, so every turn carries the conversation so far.
+    const history = messages.map<ChatTurn>((m) =>
+      m.role === "user" ? { role: "user", text: m.text } : { role: "assistant", text: m.response.reply },
+    );
     setMessages((m) => [...m, { role: "user", text: message }]);
     setDraft("");
-    send.mutate(message);
+    send.mutate({ message, history });
   };
 
   const last = messages.at(-1);
@@ -160,14 +175,21 @@ function AssistantMessage({ response }: { response: ChatResponse }) {
         <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Calculations used">
           {response.tool_calls.map((t, i) => (
             <li key={i} className="rounded bg-bench-soft px-2 py-0.5 text-xs text-bench">
-              used: {t.name}
+              used: {TOOL_NAMES[t.name] ?? t.name}
             </li>
           ))}
         </ul>
       )}
-      {response.grounding_ok && (
-        <p className="mt-2 text-sm font-semibold text-shade">Checked against calculations ✓</p>
+      {response.grounding_ok ? (
+        response.numbers_checked > 0 && (
+          <p className="mt-2 text-sm font-semibold text-shade">Every number checked against the calculations ✓</p>
+        )
+      ) : (
+        <p role="status" className="mt-2 text-sm font-semibold text-alert">
+          Some numbers here didn't match the calculations. Check them in the planner before relying on them.
+        </p>
       )}
+      {response.design_change && <DesignChangeCard change={response.design_change} />}
       {rec && (
         <div className="mt-4 rounded-md bg-shade-soft p-3">
           <p className="font-semibold">{rec.recommended.option_names.join(", ") || "No upgrades"}</p>
@@ -184,6 +206,29 @@ function AssistantMessage({ response }: { response: ChatResponse }) {
           </Link>
         </div>
       )}
+    </div>
+  );
+}
+
+function DesignChangeCard({ change }: { change: DesignChange }) {
+  const { before, after } = change;
+  const delta = change.bill_delta_pkr_ASSUMPTION;
+  const changes = designChanges(before.options, after.options);
+  return (
+    <div className="mt-4 rounded-md bg-shade-soft p-3 text-sm">
+      <p className="font-semibold">Your change: {changes.join(", ").toLowerCase() || "no change"}</p>
+      <p className="mt-1 flex flex-wrap items-center gap-2">
+        Yearly bill {formatPkr(before.annual_bill_pkr_ASSUMPTION)} → {formatPkr(after.annual_bill_pkr_ASSUMPTION)} (
+        {delta >= 0 ? "+" : "−"}
+        {formatPkr(Math.abs(delta))}) <Label kind="ASSUMPTION" />
+      </p>
+      <p className="mt-1 flex flex-wrap items-center gap-2">
+        Saving {formatPct(before.saving_pct_SIMULATED)} → {formatPct(after.saving_pct_SIMULATED)} <Label kind="SIMULATED" />
+      </p>
+      <p className="mt-1 flex flex-wrap items-center gap-2">
+        Upgrade cost {formatPkr(after.incremental_cost_pkr_ASSUMPTION)} <Label kind="ASSUMPTION" />
+        {!change.within_budget && <span className="font-semibold text-alert">over your budget</span>}
+      </p>
     </div>
   );
 }

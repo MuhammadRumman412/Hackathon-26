@@ -49,6 +49,15 @@ async function errorMessage(res: Response): Promise<string> {
     }
     return "The plan details weren't accepted. Go back and check each step.";
   }
+  if (res.status === 502 || res.status === 503) {
+    // The chat assistant explains its own outages (no key, Gemini rate limit) in `detail`.
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") return body.detail;
+    } catch {
+      // Fall through to the generic message.
+    }
+  }
   if (res.status >= 500 || res.status === 404) {
     return "The planning service isn't answering right now. Try again in a minute.";
   }

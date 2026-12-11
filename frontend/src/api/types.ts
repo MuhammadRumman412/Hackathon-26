@@ -154,10 +154,31 @@ export interface ParetoResponse {
 
 export type NeedField = "station" | "behaviour" | "budget_pkr" | "plot_facing" | "current_wwr";
 
+export interface ChatTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/** The plan the conversation is working on; sent back each turn so the server stays stateless. */
+export interface ChatPlan {
+  inputs: RecommendRequest;
+  design_key: string;
+}
+
 export interface ChatRequest {
   session_id: string | null;
   message: string;
   locale: "en" | "ur";
+  history?: ChatTurn[];
+  plan?: ChatPlan | null;
+}
+
+export interface DesignChange {
+  before: DesignCard;
+  after: DesignCard;
+  bill_delta_pkr_ASSUMPTION: number;
+  cost_delta_pkr_ASSUMPTION: number;
+  within_budget: boolean;
 }
 
 export interface ChatResponse {
@@ -165,6 +186,11 @@ export interface ChatResponse {
   reply: string;
   tool_calls: { name: string; args: Record<string, unknown> }[];
   recommendation: RecommendResponse | null;
+  design_change: DesignChange | null;
+  plan: ChatPlan | null;
   needs: NeedField[];
   grounding_ok: boolean;
+  /** How many numbers the reply contains; the check mark only shows when there were some. */
+  numbers_checked: number;
+  model: string;
 }

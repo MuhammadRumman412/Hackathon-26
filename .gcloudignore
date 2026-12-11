@@ -1,5 +1,7 @@
 *
 !Dockerfile
+!agent/
+!agent/*.py
 !api/
 !api/*.py
 !requirements.txt

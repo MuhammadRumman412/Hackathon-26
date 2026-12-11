@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY api/ api/
+COPY agent/ agent/
 COPY src/ src/
 COPY --chmod=644 data/engine/annual.csv data/engine/annual.csv
 USER 65532:65532
