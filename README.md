@@ -63,7 +63,7 @@ Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` 
 
 ## Change the website and put it live
 
-Live site: **https://muhammadrumman412.github.io/Hackathon-26/** (rebuilt automatically on every push to `main` that touches `frontend/`).
+Live site: **https://climate-plot.vercel.app/** (Vercel rebuilds it automatically on every push to `main`).
 
 1. Keep `npm run dev` running and edit files in `frontend/src/`. http://localhost:5173 updates as you save.
 2. When it looks right, put it live:
@@ -74,4 +74,4 @@ Live site: **https://muhammadrumman412.github.io/Hackathon-26/** (rebuilt automa
    ```
 
    `ship` runs lint + build, commits only `frontend/`, pulls the latest `main` (so teammates' work isn't overwritten) and pushes. If lint or build fails, nothing is pushed.
-3. The live site updates about a minute later. Progress: https://github.com/MuhammadRumman412/Hackathon-26/actions
+3. The live site updates about a minute later. Progress: the Vercel check next to the latest commit at https://github.com/MuhammadRumman412/Hackathon-26/commits/main
