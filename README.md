@@ -59,7 +59,7 @@ npm run build    # type check + production build into frontend/dist
 npm run lint
 ```
 
-Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` or the dev proxy target (`API_PROXY_TARGET`). Until the API is running, the planner works and the results and chat pages show a "service not answering" message.
+Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` or the dev proxy target (`API_PROXY_TARGET`). Start FastAPI in a second terminal using the commands below. The Vite development server forwards browser requests under `/api` to FastAPI.
 
 ## Run the backend
 
@@ -72,6 +72,8 @@ source .venv/bin/activate
 python -m pip install -r api/requirements-api.txt
 python -m uvicorn api.main:app --port 8000
 ```
+
+For the combined Vercel deployment, use the repository root (`.`) as the project's Root Directory and leave build and output overrides at their defaults. The root `vercel.json` routes `/api/**` to FastAPI and serves the React site from `frontend/`. Leave `VITE_API_BASE` unset or set it to `/api`. After deployment, visit `/api/health` on the website domain to check the connection. The chat route requires the optional agent router.
 
 Open [interactive API docs](http://localhost:8000/docs) or start the Vite dev server above.
 The API reads its annual electricity catalogue from disk and works offline.
