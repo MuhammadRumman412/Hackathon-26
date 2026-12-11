@@ -269,9 +269,9 @@ function BillHero(props: { card: DesignCard; tariff: number; revision?: Revision
   const planned = card.annual_bill_pkr_ASSUMPTION / 12;
   const saved = typical - planned;
   return (
-    <section aria-labelledby="hero-title" className="overflow-hidden rounded-2xl bg-ink text-paper">
+    <section aria-labelledby="hero-title" className="overflow-hidden rounded-2xl border border-shade/25 bg-shade-soft text-ink">
       {revision && (
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-sun px-6 py-3 text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-sun px-6 py-3 text-plaster">
           <p className="font-semibold">
             Your edited design: {designChanges(revision.accepted.options, revision.proposed.options).join(", ").toLowerCase() || "no change"}.{" "}
             {revision.bill_delta_pkr_ASSUMPTION > 0
@@ -285,20 +285,20 @@ function BillHero(props: { card: DesignCard; tariff: number; revision?: Revision
       )}
       <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr]">
         <div>
-          <h1 id="hero-title" className="text-lg font-semibold text-paper/80">
+          <h1 id="hero-title" className="text-lg font-semibold text-ink/85">
             {revision ? "Your design's electricity bill" : "Your electricity bill with the best plan"}
           </h1>
           <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-4">
             <div>
-              <p className="text-sm text-paper/70">Typical house</p>
-              <p className="figure mt-1 text-3xl text-paper/60 line-through decoration-2">{formatPkr(typical)}</p>
+              <p className="text-sm text-ink-soft">Typical house</p>
+              <p className="figure mt-1 text-3xl text-ink-soft line-through decoration-2">{formatPkr(typical)}</p>
             </div>
             <div>
-              <p className="text-sm text-paper/70">With this plan</p>
+              <p className="text-sm text-ink-soft">With this plan</p>
               <p className="figure mt-1 text-6xl text-sun sm:text-7xl">{formatPkr(planned)}</p>
             </div>
           </div>
-          <p className="mt-2 text-paper/80">a month, on average across the year</p>
+          <p className="mt-2 text-ink/85">a month, on average across the year</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
             <p className="text-lg">
               Saves <span className="font-bold">{formatPkr(saved)}</span> a month and{" "}
@@ -315,7 +315,7 @@ function BillHero(props: { card: DesignCard; tariff: number; revision?: Revision
             </div>
           )}
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-6 self-end border-t border-paper/20 pt-6 lg:grid-cols-1 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-6 self-end border-t border-ink/15 pt-6 lg:grid-cols-1 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           <HeroStat label="Upgrade cost" value={formatPkr(card.incremental_cost_pkr_ASSUMPTION)} />
           <HeroStat
             label="Pays back in"
@@ -340,7 +340,7 @@ function BillHero(props: { card: DesignCard; tariff: number; revision?: Revision
 function HeroStat({ label, value, simulated }: { label: string; value: string; simulated?: boolean }) {
   return (
     <div>
-      <dt className="flex items-center gap-2 text-sm text-paper/70">
+      <dt className="flex items-center gap-2 text-sm text-ink-soft">
         {label} <Label kind={simulated ? "SIMULATED" : "ASSUMPTION"} />
       </dt>
       <dd className="figure mt-1.5 text-2xl">{value}</dd>
@@ -468,7 +468,7 @@ function ChangeDesign(props: {
             ))}
           </select>
         </label>
-        <button type="submit" className="rounded-md bg-shade px-5 py-2.5 font-semibold text-paper hover:bg-ink">
+        <button type="submit" className="rounded-md bg-shade px-5 py-2.5 font-semibold text-paper hover:bg-shade/85">
           {revision.isFetching ? "Checking…" : "Find this design"}
         </button>
       </form>

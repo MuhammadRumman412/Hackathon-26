@@ -63,7 +63,7 @@ export function Plan() {
                       className={`block h-1.5 rounded-full ${i === step ? "bg-ink" : i < (missing ?? STEP_COUNT) ? "bg-shade" : "bg-line"}`}
                     />
                     <span
-                      className={`mt-1.5 block truncate text-xs sm:text-sm ${i === step ? "font-semibold text-ink" : reachable ? "text-ink-soft group-hover:text-ink" : "text-line"}`}
+                      className={`mt-1.5 block truncate text-xs sm:text-sm ${i === step ? "font-semibold text-ink" : reachable ? "text-ink-soft group-hover:text-ink" : "text-ink-soft/60"}`}
                     >
                       {title}
                     </span>
@@ -200,7 +200,7 @@ export function Plan() {
             <button
               type="submit"
               disabled={!canContinue}
-              className="rounded-md bg-shade px-6 py-3 font-semibold text-paper hover:bg-ink disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-soft"
+              className="rounded-md bg-shade px-6 py-3 font-semibold text-paper hover:bg-shade/85 disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-soft"
             >
               {step < LAST ? "Next" : "Show my plan"}
             </button>
@@ -238,7 +238,7 @@ function Summary({ plan, onEdit, reachable }: { plan: PlanState; onEdit: (step: 
                   {value}
                 </button>
               ) : (
-                <span className="text-line">Not yet</span>
+                <span className="text-ink-soft/60">Not yet</span>
               )}
             </dd>
           </div>

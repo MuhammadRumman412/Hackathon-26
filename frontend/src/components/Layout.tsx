@@ -3,10 +3,11 @@ import { Disclaimer } from "./Disclaimer";
 import { Topography } from "./Topography";
 
 // The landing page gets the live, touchable terrain; inner pages keep a faint, still copy so the
-// numbers stay easy to read and the GPU stays free for the 3D house.
+// numbers stay easy to read and the GPU stays free for the 3D house. Additive (dark-mode) lines in
+// the dusk-blue accent, dim enough to stay behind the content.
 const TERRAIN = {
-  landing: { opacity: 0.8, speed: 0.18, morph: 0.12, glow: 0.5, markers: "plus", mouseInteraction: true },
-  inner: { opacity: 0.3, speed: 0, morph: 0, glow: 0, markers: "none", mouseInteraction: false },
+  landing: { opacity: 0.55, speed: 0.18, morph: 0.12, glow: 0.45, markers: "plus", mouseInteraction: true },
+  inner: { opacity: 0.22, speed: 0, morph: 0, glow: 0, markers: "none", mouseInteraction: false },
 } as const;
 
 export function Layout() {
@@ -16,8 +17,7 @@ export function Layout() {
       <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
         <Topography
           {...terrain}
-          lightMode
-          color="#2c4f86"
+          color="#8fb3d1"
           lineCount={22}
           lineWidth={1.1}
           elevation={0.9}
@@ -53,7 +53,7 @@ export function Layout() {
             <NavLink
               to="/plan"
               className={({ isActive }) =>
-                `whitespace-nowrap rounded-md px-3 py-2 font-semibold sm:px-3.5 ${isActive ? "bg-ink text-paper" : "bg-shade text-paper hover:bg-ink"}`
+                `whitespace-nowrap rounded-md px-3 py-2 font-semibold sm:px-3.5 ${isActive ? "bg-shade-soft text-ink ring-1 ring-shade/60" : "bg-shade text-paper hover:bg-shade/85"}`
               }
             >
               Plan my upgrades

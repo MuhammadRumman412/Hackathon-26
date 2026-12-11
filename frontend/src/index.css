@@ -3,24 +3,26 @@
 @theme {
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
 
-  /* Lime-washed plaster walls, night-sky ink, cool shade, hard sun. */
-  --color-plaster: #edf0ea;
-  --color-paper: #f8faf6;
-  --color-ink: #172033;
-  --color-ink-soft: #4a5468;
-  --color-line: #c9d1c7;
-  --color-shade: #2c4f86;
-  --color-shade-soft: #dbe5f3;
-  --color-sun: #f0b429;
-  --color-sun-soft: #fcefc9;
-  --color-bench: #5b6472;
-  --color-bench-soft: #e3e6ea;
-  --color-alert: #9b2c2c;
-  --color-ground: #dfe5d8;
+  /* Dusk over a flat roof: the evening hours when families switch the AC on. Deep blue slate,
+     soft off-white text, a dusk-blue accent and a low amber sun. Kept below glare on purpose. */
+  --color-plaster: #172129;
+  --color-paper: #1e2a33;
+  --color-ink: #d8dfda;
+  --color-ink-soft: #9aa7ad;
+  --color-line: #33424d;
+  --color-shade: #8fb3d1;
+  --color-shade-soft: #24384a;
+  --color-sun: #e2b45a;
+  --color-sun-soft: #3d3423;
+  --color-bench: #a9b2bb;
+  --color-bench-soft: #2a343c;
+  --color-alert: #e5897d;
+  --color-ground: #22302b;
 }
 
 @layer base {
   html {
+    color-scheme: dark;
     background: var(--color-plaster);
     color: var(--color-ink);
     font-family: var(--font-sans);

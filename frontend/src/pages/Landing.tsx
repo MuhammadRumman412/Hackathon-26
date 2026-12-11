@@ -33,7 +33,7 @@ export function Landing() {
             and direction that cut your electricity bill the most for the money you have.
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link to="/plan" className="rounded-md bg-shade px-5 py-3 text-lg font-semibold text-paper hover:bg-ink">
+            <Link to="/plan" className="rounded-md bg-shade px-5 py-3 text-lg font-semibold text-paper hover:bg-shade/85">
               Plan my upgrades
             </Link>
             <Link to="/about-the-science" className="font-semibold text-shade underline underline-offset-4">

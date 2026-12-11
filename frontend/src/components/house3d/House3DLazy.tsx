@@ -27,7 +27,7 @@ export interface House3DProps {
 
 const HouseScene = lazy(() => import("./HouseScene"));
 
-const FILL = "flex h-full min-h-[280px] w-full flex-1 items-center justify-center bg-[#dfe5d8] p-4 text-center text-sm text-[#4a5468]";
+const FILL = "flex h-full min-h-[280px] w-full flex-1 items-center justify-center bg-ground p-4 text-center text-sm text-ink-soft";
 
 class WebGLBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

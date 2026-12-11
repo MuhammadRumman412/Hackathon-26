@@ -220,13 +220,13 @@ export default function HouseScene({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-3 py-3 text-sm text-[#172033]">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-3 py-3 text-sm text-ink">
         <div className="min-w-[13rem] flex-1">
           <div className="mb-1 flex items-baseline justify-between gap-3">
             <label htmlFor={sliderId} className="font-medium">
               Time of day
             </label>
-            <output htmlFor={sliderId} aria-live="off" className="tabular-nums text-[#4a5468]">
+            <output htmlFor={sliderId} aria-live="off" className="tabular-nums text-ink-soft">
               {timeText}
               {sun.altitude < 0 && " (sun down)"}
             </output>
@@ -245,12 +245,12 @@ export default function HouseScene({
               stop();
               setHour(Number(e.target.value));
             }}
-            className="block h-6 w-full cursor-pointer accent-[#2c4f86] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2c4f86]"
+            className="block h-6 w-full cursor-pointer accent-shade focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade"
           />
         </div>
 
         <div className="flex items-center gap-2">
-          <div role="group" aria-label="Day of the year" className="inline-flex rounded-full border border-[#172033]/25 p-0.5">
+          <div role="group" aria-label="Day of the year" className="inline-flex rounded-full border border-ink/25 p-0.5">
             {(["june", "december"] as const).map((s) => (
               <button
                 key={s}
@@ -260,8 +260,8 @@ export default function HouseScene({
                   stop();
                   setSeason(s);
                 }}
-                className={`rounded-full px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2c4f86] ${
-                  season === s ? "bg-[#172033] text-white" : "text-[#172033] hover:bg-[#172033]/10"
+                className={`rounded-full px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade ${
+                  season === s ? "bg-shade text-plaster" : "text-ink hover:bg-ink/10"
                 }`}
               >
                 {s === "june" ? "June 21" : "December 21"}
@@ -272,7 +272,7 @@ export default function HouseScene({
             <button
               type="button"
               onClick={() => setPlaying((p) => !p)}
-              className="rounded-full border border-[#172033]/25 px-3 py-1 font-medium hover:bg-[#172033]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2c4f86]"
+              className="rounded-full border border-ink/25 px-3 py-1 font-medium hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade"
             >
               {playing ? "Pause sun" : "Play sun"}
             </button>
