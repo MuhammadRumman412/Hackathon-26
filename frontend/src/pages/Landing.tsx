@@ -20,10 +20,15 @@ export function Landing() {
 
   return (
     <>
-      <section className="mx-auto grid max-w-6xl items-center gap-8 px-5 pb-14 pt-10 md:grid-cols-[1fr_1.1fr] md:pt-16">
-        <div className="space-y-6">
-          <h1 className="text-5xl font-extrabold leading-[1.02] md:text-6xl">Where should your next rupee go?</h1>
-          <p className="max-w-[50ch] text-lg leading-relaxed text-ink-soft">
+      {/* From tablet up the hero fills exactly the window under the 4rem header; type and the house scale with
+          its height. Phones get the text and button first, with the house right below. */}
+      <section className="mx-auto grid max-w-6xl content-center items-center gap-x-10 gap-y-[clamp(1rem,3svh,2rem)] px-5 py-[clamp(1.25rem,4svh,3rem)] md:min-h-[calc(100svh-4rem)] md:grid-cols-[1fr_1.1fr]">
+        {/* A plaster halo keeps the copy readable over the moving contours. */}
+        <div className="relative isolate space-y-[clamp(0.75rem,2.6svh,1.5rem)] before:absolute before:-inset-x-10 before:-inset-y-12 before:-z-10 before:rounded-[45%] before:bg-plaster/85 before:blur-2xl">
+          <h1 className="text-[clamp(2.25rem,min(6.4vw,8.2svh),4.25rem)] font-extrabold leading-[1.02]">
+            Where should your next rupee go?
+          </h1>
+          <p className="max-w-[50ch] text-base leading-relaxed text-ink-soft md:text-lg">
             Climate Plot simulates a house in your city hour by hour, then picks the insulation, window size, shading
             and direction that cut your electricity bill the most for the money you have.
           </p>
@@ -42,10 +47,10 @@ export function Landing() {
             options={lahore?.recommended.options ?? PLAIN_HOUSE}
             lat={station("LHR").lat}
             autoPlay
-            className="aspect-[5/4] w-full"
+            className="h-80 w-full md:h-[min(58svh,34rem)]"
             description="A 3D model of a single-storey house with a flat roof. The sun moves across the sky and the shading overhangs keep it off the windows."
           />
-          <p className="mt-2 text-sm text-ink-soft">
+          <p className="mt-2 line-clamp-2 text-sm text-ink-soft">
             {lahore
               ? `Lahore's best design for ${formatPkr(SHOWCASE.budget_pkr)}: ${designSummary(lahore.recommended.options).toLowerCase()}. Drag to turn it.`
               : "Drag to turn the house."}

@@ -1,22 +1,45 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Disclaimer } from "./Disclaimer";
 import { Topography } from "./Topography";
 
+// The landing page gets the live, touchable terrain; inner pages keep a faint, still copy so the
+// numbers stay easy to read and the GPU stays free for the 3D house.
+const TERRAIN = {
+  landing: { opacity: 0.8, speed: 0.18, morph: 0.12, glow: 0.5, markers: "plus", mouseInteraction: true },
+  inner: { opacity: 0.3, speed: 0, morph: 0, glow: 0, markers: "none", mouseInteraction: false },
+} as const;
+
 export function Layout() {
+  const terrain = TERRAIN[useLocation().pathname === "/" ? "landing" : "inner"];
   return (
-    <div className="relative isolate flex min-h-dvh flex-col">
-      <Topography />
+    <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
+      <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
+        <Topography
+          {...terrain}
+          lightMode
+          color="#2c4f86"
+          lineCount={22}
+          lineWidth={1.1}
+          elevation={0.9}
+          tilt={30}
+          hoverEffect="lift"
+          mouseStrength={0.5}
+          clickEffect="pulse"
+        />
+      </div>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:bg-paper focus:px-3 focus:py-2"
       >
         Skip to content
       </a>
-      <header className="relative z-10 border-b border-line/80 bg-plaster/70 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-5 py-3">
+      <header className="relative z-10 h-16 border-b border-line/80 bg-plaster/70 backdrop-blur-sm">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-5 sm:gap-6">
           <Link to="/" className="flex items-center gap-2.5" aria-label="Climate Plot home">
             <Mark />
-            <span className="text-xl font-extrabold [font-variation-settings:'wdth'_125]">Climate Plot</span>
+            <span className="whitespace-nowrap text-lg font-extrabold [font-variation-settings:'wdth'_125] sm:text-xl">
+              Climate Plot
+            </span>
           </Link>
           <nav aria-label="Main" className="flex items-center gap-5 text-sm font-medium">
             <NavLink
@@ -30,7 +53,7 @@ export function Layout() {
             <NavLink
               to="/plan"
               className={({ isActive }) =>
-                `rounded-md px-3.5 py-2 font-semibold ${isActive ? "bg-ink text-paper" : "bg-shade text-paper hover:bg-ink"}`
+                `whitespace-nowrap rounded-md px-3 py-2 font-semibold sm:px-3.5 ${isActive ? "bg-ink text-paper" : "bg-shade text-paper hover:bg-ink"}`
               }
             >
               Plan my upgrades
