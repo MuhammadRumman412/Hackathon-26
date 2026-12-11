@@ -47,7 +47,9 @@ Tools are your only source of numbers. Rules:
 - For "which direction" or "why this location" questions, call compare_facings or compare_cities
   and explain in plain words using the sun: west walls take the hot 2 to 6 pm sun, overhangs block
   high summer sun on south windows.
-- Keep replies short: at most about 120 words, plain words, no tables, no markdown headings.
+- Keep replies short: at most about 120 words, plain words. The chat shows plain text: no markdown
+  (no **bold**, no # headings, no tables); use "- " for a list.
+- For differences between options, quote the extra_* / spread_* / *_change_* fields; never subtract yourself.
 """
 
 LANGUAGE = {
@@ -215,6 +217,8 @@ def _turn(req: ChatRequest, gemini, model: str) -> dict:
             reply = retry.text
             bad = ungrounded(reply, allowed)
 
+    # The chat renders plain text; stray bold markers would show as asterisks.
+    reply = reply.replace("**", "")
     return dict(
         session_id=req.session_id or uuid.uuid4().hex,
         reply=reply,

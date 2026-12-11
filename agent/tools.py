@@ -221,15 +221,28 @@ def compare_cities(args, state):
         raise ToolError("; ".join(e["msg"] for e in err.errors())) from None
     except HTTPException as err:
         raise ToolError(err.detail[0]["msg"]) from None
+    rows = [
+        dict(city=CITY[p["inputs"]["station"]], **summary(p["recommended"], p["inputs"]["tariff_pkr_per_kwh"]))
+        for p in result["plans"]
+    ]
+    return dict(ranked_by="annual bill, lowest first", cities=_with_gaps(rows))
+
+
+def _with_gaps(rows):
+    """Rows sorted by bill, each with its gap to the cheapest, so the model never subtracts."""
+    best = rows[0]
+    for row in rows:
+        row["extra_annual_bill_vs_best_pkr_ASSUMPTION"] = (
+            row["annual_bill_pkr_ASSUMPTION"] - best["annual_bill_pkr_ASSUMPTION"]
+        )
+        row["extra_monthly_bill_vs_best_pkr_ASSUMPTION"] = (
+            row["monthly_bill_pkr_ASSUMPTION"] - best["monthly_bill_pkr_ASSUMPTION"]
+        )
+    worst = rows[-1]
     return dict(
-        ranked_by="annual bill, lowest first",
-        cities=[
-            dict(
-                city=CITY[p["inputs"]["station"]],
-                best=summary(p["recommended"], p["inputs"]["tariff_pkr_per_kwh"]),
-            )
-            for p in result["plans"]
-        ],
+        rows=rows,
+        spread_annual_bill_pkr_ASSUMPTION=worst["extra_annual_bill_vs_best_pkr_ASSUMPTION"],
+        spread_monthly_bill_pkr_ASSUMPTION=worst["extra_monthly_bill_vs_best_pkr_ASSUMPTION"],
     )
 
 
@@ -243,7 +256,7 @@ def compare_facings(args, state):
             raise ToolError(str(err)) from None
         rows.append(summary(best, _tariff(req)))
     rows.sort(key=lambda r: (r["annual_bill_pkr_ASSUMPTION"], r["facing"]))
-    return dict(city=CITY[args["station"]], ranked_by="annual bill, lowest first", facings=rows)
+    return dict(city=CITY[args["station"]], ranked_by="annual bill, lowest first", facings=_with_gaps(rows))
 
 
 RUN = {
