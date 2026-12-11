@@ -186,6 +186,8 @@ def preview_design_change(args, state):
         inputs["plot_facing"] = new_key.split("-")[0]
     req = _request(inputs)
     cards = {c["design_key"]: c for c in engine.cards(req.model_copy(update={"plot_facing": None}))}
+    if state.design_key not in cards or new_key not in cards:
+        raise ToolError("That design isn't in the catalogue for this plan")
     before, after = cards[state.design_key], cards[new_key]
     tariff = _tariff(req)
     delta = after["annual_bill_pkr_ASSUMPTION"] - before["annual_bill_pkr_ASSUMPTION"]

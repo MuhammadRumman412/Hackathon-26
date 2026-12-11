@@ -1,13 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { chat } from "../api/client";
 import type { ChatPlan, ChatResponse, ChatTurn, DesignChange, NeedField } from "../api/types";
 import { Label } from "../components/Label";
-import { designChanges } from "../lib/design";
+import { designChanges, designSummary, optionsFromKey } from "../lib/design";
 import { formatPct, formatPkr } from "../lib/format";
-import { requestToQuery } from "../lib/plan";
-import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES } from "../lib/vocab";
+import { chatPlanFromQuery, requestToQuery } from "../lib/plan";
+import { BEHAVIOURS, cityName, FACINGS, STATIONS, WINDOW_SIZES } from "../lib/vocab";
 
 type Message = { role: "user"; text: string } | { role: "assistant"; response: ChatResponse };
 
@@ -21,8 +21,15 @@ const QUICK_REPLIES: Record<NeedField, string[]> = {
 };
 
 const EXAMPLES = [
-  "Lahore mein naya ghar bana rahe hain, budget 5 lakh, sirf raat ko bedroom mein AC chalta hai",
-  "We live in Karachi and want to upgrade our house. Both of us work, AC goes on after 6 pm.",
+  "Lahore mein naya ghar bana rahe hain, budget 5 lakh, shaam se subah tak poore ghar mein AC chalta hai",
+  "We're building in Karachi with a 3 lakh budget. Both of us work, AC runs from 6 pm to midnight.",
+];
+
+// When the chat opens from a results page, it starts on that plan.
+const PLAN_EXAMPLES = [
+  "Make the windows large. How much will my bill change?",
+  "Which direction should my house face, and why?",
+  "Skip the overhangs. What does that do to my bill?",
 ];
 
 const TOOL_NAMES: Record<string, string> = {
@@ -33,9 +40,11 @@ const TOOL_NAMES: Record<string, string> = {
 };
 
 export function Chat() {
+  const [params] = useSearchParams();
+  const [startPlan] = useState(() => chatPlanFromQuery(params));
   const [messages, setMessages] = useState<Message[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [plan, setPlan] = useState<ChatPlan | null>(null);
+  const [plan, setPlan] = useState<ChatPlan | null>(startPlan);
   const [locale, setLocale] = useState<"en" | "ur">("en");
   const [draft, setDraft] = useState("");
   const send = useMutation({
@@ -66,7 +75,7 @@ export function Chat() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col px-5 py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="text-3xl font-bold">Describe your house</h1>
+        <h1 className="text-3xl font-bold">{startPlan ? "Ask about your plan" : "Describe your house"}</h1>
         <div role="group" aria-label="Reply language" className="flex rounded-md border border-line text-sm">
           {(["en", "ur"] as const).map((l) => (
             <button
@@ -86,11 +95,18 @@ export function Chat() {
         number in its reply is checked against them.
       </p>
 
+      {startPlan && (
+        <p className="mt-4 rounded-md border border-line bg-paper px-4 py-3 text-sm">
+          Your plan: {cityName(startPlan.inputs.station)}, budget {formatPkr(startPlan.inputs.budget_pkr)}. Design:{" "}
+          {designSummary(optionsFromKey(startPlan.design_key)).toLowerCase()}.
+        </p>
+      )}
+
       <ol className="mt-8 space-y-5" aria-live="polite">
         {messages.length === 0 && (
           <li className="space-y-2">
             <p className="text-sm text-ink-soft">Try one of these:</p>
-            {EXAMPLES.map((ex) => (
+            {(startPlan ? PLAN_EXAMPLES : EXAMPLES).map((ex) => (
               <button
                 key={ex}
                 type="button"

@@ -65,7 +65,7 @@ class Turn(BaseModel):
 
 class PlanState(BaseModel):
     inputs: RecommendRequest
-    design_key: str
+    design_key: str = Field(pattern=r"^(N|NE|E|SE|S|SW|W|NW)-(15|25|40)-(0|50)-(0|75)$")
 
 
 class ChatRequest(BaseModel):
@@ -180,10 +180,9 @@ def _turn(req: ChatRequest, gemini, model: str) -> dict:
                 reply = str(args.get("question", ""))
                 break
             calls.append(dict(name=call.name, args=args))
+            run = tools.RUN.get(call.name)
             try:
-                result = tools.RUN[call.name](args, state)
-            except KeyError:
-                result = {"error": f"Unknown tool {call.name}"}
+                result = run(args, state) if run else {"error": f"Unknown tool {call.name}"}
             except tools.ToolError as err:
                 result = {"error": str(err)}
             sources.append(json.dumps(result))

@@ -65,7 +65,7 @@ export function Layout() {
               Climate Plot
             </span>
           </Link>
-          <nav aria-label="Main" className="flex items-center gap-5 text-sm font-medium">
+          <nav aria-label="Main" className="flex items-center gap-3 text-sm font-medium sm:gap-5">
             <NavLink
               to="/about-the-science"
               className={({ isActive }) =>
@@ -73,6 +73,16 @@ export function Layout() {
               }
             >
               How we calculate
+            </NavLink>
+            {/* Under 385px the logo and the plan button fill the bar; the footer and landing page link the chat there. */}
+            <NavLink
+              to="/chat"
+              className={({ isActive }) =>
+                `hidden min-[385px]:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
+              }
+            >
+              <span className="sm:hidden">Ask</span>
+              <span className="hidden sm:inline">Ask the assistant</span>
             </NavLink>
             <NavLink
               to="/plan"
@@ -93,12 +103,18 @@ export function Layout() {
           <div className="space-y-2">
             <Disclaimer />
             <p className="text-sm text-ink-soft">
-              Built at GDG BuilderSpace 2026. Weather from Google Earth Engine, design search by Google OR-Tools.
+              Built at GDG BuilderSpace 2026. Weather from Google Earth Engine, design search by Google OR-Tools,
+              assistant by Google Gemini.
             </p>
           </div>
-          <Link to="/about-the-science" className="text-sm font-semibold text-shade underline underline-offset-2 sm:hidden">
-            How we calculate
-          </Link>
+          <div className="flex gap-5 text-sm font-semibold text-shade sm:hidden">
+            <Link to="/chat" className="underline underline-offset-2">
+              Ask the assistant
+            </Link>
+            <Link to="/about-the-science" className="underline underline-offset-2">
+              How we calculate
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

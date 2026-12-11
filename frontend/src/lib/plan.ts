@@ -102,3 +102,19 @@ export function requestToQuery(r: RecommendRequest | ResolvedInputs): URLSearchP
     cop: r.cop_cool ?? null,
   });
 }
+
+const DESIGN_KEY = /^(N|NE|E|SE|S|SW|W|NW)-(15|25|40)-(0|50)-(0|75)$/;
+
+/** Link to the chat about one design of a plan: the plan query plus the design's key. */
+export function chatQuery(q: URLSearchParams, designKey: string): URLSearchParams {
+  const out = writePlan(readPlan(q));
+  out.set("design", designKey);
+  return out;
+}
+
+/** The plan and design a chat link carries, or null when it carries no complete plan. */
+export function chatPlanFromQuery(q: URLSearchParams): { inputs: RecommendRequest; design_key: string } | null {
+  const inputs = toRequest(readPlan(q));
+  const design = q.get("design");
+  return inputs && design && DESIGN_KEY.test(design) ? { inputs, design_key: design } : null;
+}

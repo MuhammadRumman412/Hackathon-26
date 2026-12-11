@@ -117,6 +117,25 @@ def test_tool_errors_reach_the_model(monkeypatch):
     assert body["recommendation"] is None
 
 
+def test_plan_from_a_link_is_checked(monkeypatch):
+    # A chat opened from a results link carries the design key; a malformed one is refused outright.
+    bad = client.post("/api/agent/chat", json={"message": "hi", "plan": dict(inputs=PLAN, design_key="XX-1-2-3")})
+    assert bad.status_code == 422
+    # A retrofit with medium windows can't hold a small-window design; the model is told, nothing crashes.
+    retrofit = PLAN | {"mode": "retrofit", "plot_facing": "S", "current_wwr": 0.25}
+    seen = {}
+
+    def reply(contents):
+        seen.update(last_tool_result(contents))
+        return text("That design doesn't fit this house.")
+
+    body = chat(
+        monkeypatch, call("preview_design_change", overhang=True), reply,
+        plan=dict(inputs=retrofit, design_key="S-15-0-0"),
+    ).json()
+    assert "catalogue" in seen["error"] and body["design_change"] is None
+
+
 def gemini_error(code, status):
     return errors.APIError(code, {"error": {"code": code, "status": status, "message": "test"}})
 

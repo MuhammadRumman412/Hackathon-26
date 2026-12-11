@@ -11,7 +11,7 @@ import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
 import { designChanges, designSummary, hasOverhang, isInsulated } from "../lib/design";
 import { formatKwh, formatPct, formatPkr, formatYears } from "../lib/format";
-import { readPlan, toRequest, writePlan } from "../lib/plan";
+import { chatQuery, readPlan, toRequest, writePlan } from "../lib/plan";
 import { behaviourTitle, cityName, facingName, station, WINDOW_SIZES, windowSize } from "../lib/vocab";
 
 // Extra monthly bill a family may accept for the windows they want.
@@ -157,6 +157,27 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
             </p>
           )}
         </div>
+      </section>
+
+      <section
+        aria-labelledby="ask-title"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-paper p-6"
+      >
+        <div>
+          <h2 id="ask-title" className="text-2xl font-bold">
+            Don't like part of this design?
+          </h2>
+          <p className="mt-1 text-ink-soft">
+            Tell the assistant what to change (windows, direction, insulation, overhangs). It reruns the numbers and
+            shows how your bill moves.
+          </p>
+        </div>
+        <Link
+          to={`/chat?${chatQuery(params, shown.design_key)}`}
+          className="rounded-md bg-shade px-5 py-3 font-semibold text-paper hover:bg-shade/85"
+        >
+          Ask about this plan
+        </Link>
       </section>
 
       {isNew && <ChangeDesign card={best} editing={editing} editWwr={editWwr} editTol={editTol} revision={revision} onChange={setEdit} />}

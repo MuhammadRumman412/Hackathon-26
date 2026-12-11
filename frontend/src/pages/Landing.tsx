@@ -38,6 +38,9 @@ export function Landing() {
             <Link to="/plan" className="rounded-md bg-shade px-5 py-3 text-lg font-semibold text-paper hover:bg-shade/85">
               Plan my upgrades
             </Link>
+            <Link to="/chat" className="font-semibold text-shade underline underline-offset-4">
+              Or just ask, in English or Urdu
+            </Link>
             <Link to="/about-the-science" className="font-semibold text-shade underline underline-offset-4">
               How we calculate
             </Link>
