@@ -23,12 +23,12 @@ export function GeminiSpark({ className = "size-5" }: { className?: string }) {
 
 /**
  * The way into the chat from every page: a pill with a Gemini-gradient ring, fixed to the bottom right.
- * The chat page itself doesn't need it.
+ * The chat page itself doesn't need it. On a results page `to` opens the chat on that plan.
  */
-export function AskGeminiButton() {
+export function AskGeminiButton({ to = "/chat" }: { to?: string }) {
   return (
     <Link
-      to="/chat"
+      to={to}
       className="group fixed right-4 bottom-4 z-40 rounded-full bg-[linear-gradient(120deg,#4796e3,#9177c7_55%,#ca6673)] p-[2px] shadow-[0_6px_32px_-4px_rgba(145,119,199,0.75)] transition-shadow hover:shadow-[0_8px_44px_-2px_rgba(145,119,199,0.95)] sm:right-6 sm:bottom-6"
     >
       <span className="flex items-center gap-2.5 rounded-full bg-paper px-5 py-3 text-base font-semibold text-ink">

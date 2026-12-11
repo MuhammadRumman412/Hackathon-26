@@ -11,6 +11,7 @@ import { GeminiSpark } from "../components/Gemini";
 import { House3D } from "../components/house3d/House3DLazy";
 import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
+import { useChatLink } from "../lib/chatLink";
 import { designChanges, designSummary, hasOverhang, isInsulated } from "../lib/design";
 import { formatKwh, formatPct, formatPkr, formatRate, formatYears } from "../lib/format";
 import { chatQuery, readPlan, toRequest, writePlan } from "../lib/plan";
@@ -126,6 +127,8 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
   };
 
   const shown = editing && revision.data ? revision.data.proposed : best;
+  // The floating Ask Gemini button opens the chat on this plan and the design on screen.
+  useChatLink(`/chat?${chatQuery(params, shown.design_key)}`);
   const chart = useQuery({ queryKey: ["pareto", request], queryFn: () => pareto(request), retry: 1 });
   const cities = useQuery({
     queryKey: ["compare", request],

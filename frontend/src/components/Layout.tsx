@@ -1,6 +1,7 @@
 import Lenis from "lenis";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { ChatLinkContext } from "../lib/chatLink";
 import { Disclaimer } from "./Disclaimer";
 import { AskGeminiButton, GeminiSpark } from "./Gemini";
 import { Topography } from "./Topography";
@@ -36,6 +37,7 @@ function useSmoothScroll(pathname: string) {
 export function Layout() {
   const { pathname } = useLocation();
   useSmoothScroll(pathname);
+  const [chatLink, setChatLink] = useState<string | null>(null);
   const terrain = TERRAIN[pathname === "/" ? "landing" : "inner"];
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
@@ -97,7 +99,9 @@ export function Layout() {
         </div>
       </header>
       <main id="main" className="relative z-10 flex-1">
-        <Outlet />
+        <ChatLinkContext.Provider value={setChatLink}>
+          <Outlet />
+        </ChatLinkContext.Provider>
       </main>
       <footer className="relative z-10 border-t border-line bg-paper/80">
         {/* Extra room at the bottom on phones so the floating button never covers the footer text. */}
@@ -114,7 +118,7 @@ export function Layout() {
           </Link>
         </div>
       </footer>
-      {pathname !== "/chat" && <AskGeminiButton />}
+      {pathname !== "/chat" && <AskGeminiButton to={chatLink ?? undefined} />}
     </div>
   );
 }
