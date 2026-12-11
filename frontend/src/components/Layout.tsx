@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { Disclaimer } from "./Disclaimer";
-import { Topography } from "./Topography";
+import Topography from "./Topography";
 
 const NAV = [
   { to: "/plan", label: "Plan upgrades" },
@@ -11,7 +11,23 @@ const NAV = [
 export function Layout() {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
-      <Topography />
+      <Topography
+        color="#4f7cff"
+        lineCount={22}
+        lineWidth={1.2}
+        elevation={0.75}
+        foreground={0}
+        tilt={32}
+        speed={0.4}
+        direction="forward"
+        glow={1.2}
+        depthOfField={0.4}
+        fog={0.35}
+        hoverEffect="lift"
+        clickEffect="pulse"
+        markers="plus"
+        style={{ position: "fixed", inset: 0, zIndex: 0, width: "100vw", height: "100vh", pointerEvents: "none" }}
+      />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-2"
