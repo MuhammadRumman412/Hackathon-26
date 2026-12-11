@@ -1,12 +1,13 @@
-"""Chat agent: Gemini is replaced by a scripted fake; the engine underneath is real."""
+"""Chat agent and bill reader: Gemini is replaced by a scripted fake; the engine underneath is real."""
 
+import base64
 import json
 
 import pytest
 from fastapi.testclient import TestClient
 from google.genai import errors, types
 
-import agent.router as router
+import agent.gemini as gemini
 from agent.grounding import ungrounded
 from api.main import app
 from api.models import RecommendRequest
@@ -47,12 +48,16 @@ class Fake:
         return step(contents) if callable(step) else step
 
 
-def chat(monkeypatch, *script, **body):
+def post(monkeypatch, path, body, *script):
     fake = Fake(*script)
-    monkeypatch.setattr(router, "client", lambda: fake)
-    response = client.post("/api/agent/chat", json={"message": "hi", **body})
+    monkeypatch.setattr(gemini, "client", lambda: fake)
+    response = client.post(path, json=body)
     assert not fake.script, "not every scripted Gemini response was used"
     return response
+
+
+def chat(monkeypatch, *script, **body):
+    return post(monkeypatch, "/api/agent/chat", {"message": "hi", **body}, *script)
 
 
 def test_plan_reply_quotes_engine_numbers(monkeypatch):
@@ -140,7 +145,7 @@ def gemini_error(code, status):
     return errors.APIError(code, {"error": {"code": code, "status": status, "message": "test"}})
 
 
-MODELS = list(dict.fromkeys([router.MODEL, *router.FALLBACKS]))
+MODELS = gemini.MODELS
 
 
 def test_missing_key(monkeypatch):
@@ -162,6 +167,57 @@ def test_unavailable_model_falls_back_to_the_next(monkeypatch):
 def test_every_model_failing(monkeypatch, code, status, http, text):
     response = chat(monkeypatch, *[gemini_error(code, status) for _ in MODELS])
     assert response.status_code == http and text in response.json()["detail"]
+
+
+PHOTO = dict(image_base64=base64.b64encode(b"\xff\xd8\xff fake jpeg").decode(), mime_type="image/jpeg")
+HISTORY = [dict(month=f"2026-{m:02d}", units_kwh=300 + 10 * m, bill_pkr=20000 + 900 * m) for m in range(1, 13)]
+
+
+def bill_json(**fields):
+    read = dict(
+        is_electricity_bill=True, company="LESCO", bill_month="2026-11", units_kwh=412,
+        amount_due_pkr=28450, history=HISTORY, problem=None,
+    )
+    return text(json.dumps(read | fields))
+
+
+def test_bill_reading_gives_rate_and_year(monkeypatch):
+    seen = {}
+
+    def reply(contents):
+        seen["mime"] = contents[0].parts[0].inline_data.mime_type
+        return bill_json()
+
+    body = post(monkeypatch, "/api/agent/read-bill", PHOTO, reply).json()
+    assert seen["mime"] == "image/jpeg"
+    assert body["rate_pkr_per_kwh"] == 69.1 and body["rate_plausible"] is True
+    assert body["yearly_units_kwh"] == sum(r["units_kwh"] for r in HISTORY)
+    assert body["company"] == "LESCO" and body["model"] == MODELS[0]
+
+
+@pytest.mark.parametrize(
+    "fields,expect",
+    [
+        # A misread unit count (one digit too many) gives a rate no bill has.
+        (dict(units_kwh=4120), dict(rate_pkr_per_kwh=6.9, rate_plausible=False)),
+        # Not a bill: nothing to use, and the reason comes through.
+        (dict(is_electricity_bill=False, units_kwh=None, amount_due_pkr=None, history=[], problem="A shop receipt"),
+         dict(rate_pkr_per_kwh=None, rate_plausible=False, yearly_units_kwh=None, problem="A shop receipt")),
+        # Impossible values are dropped instead of passed on; a short history gives no yearly total.
+        (dict(units_kwh=-5, history=HISTORY[:6]), dict(units_kwh=None, rate_pkr_per_kwh=None, yearly_units_kwh=None)),
+    ],
+)
+def test_bill_readings_are_checked(monkeypatch, fields, expect):
+    body = post(monkeypatch, "/api/agent/read-bill", PHOTO, bill_json(**fields)).json()
+    assert {k: body[k] for k in expect} == expect
+
+
+def test_bad_bill_uploads(monkeypatch):
+    assert client.post("/api/agent/read-bill", json=PHOTO | {"image_base64": "not base64!"}).status_code == 422
+    big = base64.b64encode(b"\0" * (4_000_001)).decode()
+    assert client.post("/api/agent/read-bill", json=PHOTO | {"image_base64": big}).status_code == 413
+    garbled = post(monkeypatch, "/api/agent/read-bill", PHOTO, text("Sorry, I can't"))
+    assert garbled.status_code == 502
 
 
 @pytest.mark.parametrize(

@@ -1,27 +1,22 @@
 """POST /api/agent/chat: Gemini with function calling over the planning engine, plus a number check."""
 
 import json
-import os
-import sys
 import uuid
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from google import genai
-from google.genai import errors, types
+from google.genai import types
 from pydantic import BaseModel, Field
 
-from agent import tools
+from agent import bill, gemini, tools
 from agent.grounding import numbers, ungrounded
 from api.models import RecommendRequest
 
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
-# Free-tier models with their own quotas; a turn that fails on one model is rerun on the next.
-FALLBACKS = ["gemini-3.6-flash", "gemini-2.5-flash"]
 MAX_ROUNDS = 6
 HISTORY_TURNS = 12
 
 router = APIRouter()
+router.include_router(bill.router)
 
 SYSTEM = """You are Climate Plot's home energy assistant for Pakistani families.
 You help a family decide which upgrades (roof and wall insulation, window size, window overhangs,
@@ -84,30 +79,12 @@ class State:
         self.design_change = None
 
 
-def client() -> genai.Client:
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        raise HTTPException(503, "The chat assistant isn't set up yet: the server has no Gemini API key.")
-    return genai.Client(api_key=key)
-
-
-class _Failed(Exception):
-    def __init__(self, err: errors.APIError):
-        super().__init__(f"{err.code} {err.status}")
-        self.code, self.status = err.code, err.status
-
-
 def _config(system: str, model: str) -> types.GenerateContentConfig:
-    thinking = (
-        types.ThinkingConfig(thinking_budget=0)
-        if model.startswith("gemini-2")
-        else types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
-    )
     return types.GenerateContentConfig(
         system_instruction=system,
         tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in tools.DECLARATIONS])],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-        thinking_config=thinking,
+        thinking_config=gemini.thinking(model),
         temperature=0.3,
     )
 
@@ -119,35 +96,14 @@ def _system(req: ChatRequest, state: State) -> str:
     return f"{SYSTEM}\n{LANGUAGE[req.locale]}\nCurrent plan: {plan}"
 
 
-def _generate(gemini, model, contents, config):
-    try:
-        return gemini.models.generate_content(model=model, contents=contents, config=config)
-    except errors.APIError as err:
-        # Runtime logs keep Gemini's own message; the user sees only its status.
-        print(f"Gemini error on {model}: {err.code} {err.status}: {err.message}", file=sys.stderr)
-        raise _Failed(err) from None
-
-
 @router.post("/chat")
 def chat(req: ChatRequest):
-    gemini = client()
-    failures = []
-    for model in dict.fromkeys([MODEL, *FALLBACKS]):
-        try:
-            return _turn(req, gemini, model)
-        except _Failed as err:
-            failures.append(err)
-    if all(f.code == 429 for f in failures):
-        raise HTTPException(
-            503, "The assistant has hit Gemini's free-tier limit. Try again in a minute, or use the planner."
-        )
-    last = failures[-1]
-    raise HTTPException(
-        502, f"The assistant couldn't reach Gemini ({last.code} {last.status}). Try again in a moment."
-    )
+    client = gemini.client()
+    # A failed turn is rerun from scratch on the next model, so no half-finished state leaks across.
+    return gemini.with_fallback(lambda model: _turn(req, client, model))
 
 
-def _turn(req: ChatRequest, gemini, model: str) -> dict:
+def _turn(req: ChatRequest, client, model: str) -> dict:
     state = State(req.plan)
     config = _config(_system(req, state), model)
     # Gemini wants alternating turns; a failed request leaves two user turns in a row, so merge them.
@@ -167,7 +123,7 @@ def _turn(req: ChatRequest, gemini, model: str) -> dict:
     sources = [config.system_instruction, req.message, *(t.text for t in req.history)]
     calls, needs, reply = [], [], None
     for _ in range(MAX_ROUNDS):
-        response = _generate(gemini, model, contents, config)
+        response = gemini.generate(client, model, contents, config)
         if not response.function_calls:
             reply = response.text or ""
             break
@@ -209,8 +165,8 @@ def _turn(req: ChatRequest, gemini, model: str) -> dict:
             ),
         ]
         try:
-            retry = _generate(gemini, model, contents, config)
-        except _Failed:
+            retry = gemini.generate(client, model, contents, config)
+        except gemini.Failed:
             retry = None  # keep the first reply, flagged
         if retry is not None and not retry.function_calls and retry.text:
             reply = retry.text

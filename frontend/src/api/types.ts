@@ -194,3 +194,25 @@ export interface ChatResponse {
   numbers_checked: number;
   model: string;
 }
+
+export interface BillRequest {
+  image_base64: string;
+  mime_type: "image/jpeg" | "image/png" | "image/webp";
+}
+
+/** What Gemini read off a photo of an electricity bill; the website asks the family to confirm it. */
+export interface BillReading {
+  is_electricity_bill: boolean;
+  company: string | null;
+  bill_month: string | null;
+  units_kwh: number | null;
+  amount_due_pkr: number | null;
+  /** Amount payable ÷ units, taxes included. */
+  rate_pkr_per_kwh: number | null;
+  rate_plausible: boolean;
+  history: { month: string | null; units_kwh: number; bill_pkr: number | null }[];
+  /** Sum of the bill's 12-month history; null without a full year. */
+  yearly_units_kwh: number | null;
+  problem: string | null;
+  model: string;
+}

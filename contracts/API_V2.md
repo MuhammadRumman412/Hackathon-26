@@ -177,6 +177,32 @@ Response:
 - If a Gemini call fails (overloaded, rate limit), the whole turn reruns on the next free model (`gemini-3.6-flash`, then `gemini-2.5-flash`); `model` names the one that answered.
 - Errors: `503` with a string `detail` when the server has no `GEMINI_API_KEY` or every model hit its rate limit; `502` (detail includes Gemini's status) when no model answered.
 
+## `POST /api/agent/read-bill`
+
+Gemini reads a photo of a Pakistani electricity bill. Request: `{ "image_base64": "string", "mime_type": "image/jpeg | image/png | image/webp" }` (decoded photo up to 4 MB; the website sends a JPEG no larger than 2000 px on the long side).
+
+Response:
+
+```json
+{
+  "is_electricity_bill": true,
+  "company": "LESCO",
+  "bill_month": "2026-11",
+  "units_kwh": 412,
+  "amount_due_pkr": 28450,
+  "rate_pkr_per_kwh": 69.1,
+  "rate_plausible": true,
+  "history": [{ "month": "2026-10", "units_kwh": 548, "bill_pkr": 39210 }],
+  "yearly_units_kwh": 6224,
+  "problem": null,
+  "model": "gemini-3.8-flash"
+}
+```
+
+- Gemini only copies printed values (structured output); the server drops impossible ones and works out `rate_pkr_per_kwh` = amount payable ÷ units (taxes included) and `yearly_units_kwh` (sum of a full 12-month history, else `null`). `rate_plausible` is `false` outside Rs 15-150 per unit.
+- The website shows the numbers for the family to correct before it uses the rate as `tariff_pkr_per_kwh`. The photo isn't stored.
+- Errors: `422` bad base64, `413` photo over 4 MB, `502` unreadable answer or no model answered, `503` no key or rate limit (same fallback as the chat).
+
 ## `GET /api/health`
 
 `{ "status": "ok", "api_version": "2.0", "tables": { "energy_simplified": 0 } }` (table row counts).

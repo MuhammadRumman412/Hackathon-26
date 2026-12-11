@@ -9,6 +9,9 @@ export function formatPkr(n: number): string {
   return `${sign}Rs ${Math.round(abs).toLocaleString("en-US")}`;
 }
 
+/** Price per unit (kWh) to one decimal: "Rs 69.1". */
+export const formatRate = (n: number) => `Rs ${n.toFixed(1).replace(/\.0$/, "")}`;
+
 export const formatPct = (n: number) => `${n.toFixed(1)}%`;
 
 export const formatKwh = (n: number) => `${Math.round(n).toLocaleString("en-US")} kWh/yr`;

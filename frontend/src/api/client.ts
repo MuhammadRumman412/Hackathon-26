@@ -1,4 +1,6 @@
 import type {
+  BillReading,
+  BillRequest,
   ChatRequest,
   ChatResponse,
   CompareCitiesResponse,
@@ -49,8 +51,8 @@ async function errorMessage(res: Response): Promise<string> {
     }
     return "The plan details weren't accepted. Go back and check each step.";
   }
-  if (res.status === 502 || res.status === 503) {
-    // The chat assistant explains its own outages (no key, Gemini rate limit) in `detail`.
+  if (res.status === 413 || res.status === 502 || res.status === 503) {
+    // Gemini routes explain their own failures (photo too big, no key, rate limit) in `detail`.
     try {
       const body = (await res.json()) as { detail?: unknown };
       if (typeof body.detail === "string") return body.detail;
@@ -98,3 +100,5 @@ export const pareto = (r: RecommendRequest) =>
   );
 
 export const chat = (body: ChatRequest) => post<ChatResponse>("/agent/chat", body);
+
+export const readBill = (body: BillRequest) => post<BillReading>("/agent/read-bill", body);

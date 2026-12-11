@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { compareCities, pareto, previewRevision, recommend } from "../api/client";
 import type { DesignCard, RecommendRequest, RecommendResponse, RevisionResponse, WindowRatio } from "../api/types";
+import { BillReader } from "../components/BillReader";
 import { CityBars } from "../components/CityBars";
 import { DesignChart } from "../components/DesignChart";
 import { Disclaimer } from "../components/Disclaimer";
@@ -11,7 +12,7 @@ import { House3D } from "../components/house3d/House3DLazy";
 import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
 import { designChanges, designSummary, hasOverhang, isInsulated } from "../lib/design";
-import { formatKwh, formatPct, formatPkr, formatYears } from "../lib/format";
+import { formatKwh, formatPct, formatPkr, formatRate, formatYears } from "../lib/format";
 import { chatQuery, readPlan, toRequest, writePlan } from "../lib/plan";
 import { behaviourTitle, cityName, facingName, station, WINDOW_SIZES, windowSize } from "../lib/vocab";
 
@@ -117,6 +118,12 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
     }
     setParams(next, { replace: true });
   };
+  // A rate read off the family's bill replaces the assumed one; it lives in the URL like the rest of the plan.
+  const setTariff = (rate: number) => {
+    const next = new URLSearchParams(params);
+    next.set("tariff", String(rate));
+    setParams(next, { replace: true });
+  };
 
   const shown = editing && revision.data ? revision.data.proposed : best;
   const chart = useQuery({ queryKey: ["pareto", request], queryFn: () => pareto(request), retry: 1 });
@@ -137,6 +144,15 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
   return (
     <div className="reveal mt-6 space-y-14">
       <BillHero card={shown} tariff={tariff} revision={editing ? revision.data : undefined} onReset={() => setEdit(null)} />
+
+      <section aria-label="Your electricity price" className="-mt-8 space-y-3">
+        <p className="text-sm text-ink-soft">
+          {request.tariff_pkr_per_kwh
+            ? `These bills use your price: ${formatRate(tariff)} per unit.`
+            : `These bills use an assumed ${formatRate(tariff)} per unit.`}
+        </p>
+        <BillReader usedRate={request.tariff_pkr_per_kwh ?? null} onUse={setTariff} />
+      </section>
 
       <section aria-labelledby="build-title" className="grid gap-8 lg:grid-cols-[1.15fr_1fr]">
         <div>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getMeta } from "../api/client";
 import type { Facing } from "../api/types";
+import { BillReader } from "../components/BillReader";
 import { Label } from "../components/Label";
 import { formatPkr } from "../lib/format";
 import {
@@ -395,12 +396,16 @@ function BudgetStep(props: {
         </div>
       </div>
 
-      <details className="rounded-lg border border-line bg-paper p-5">
+      <details className="rounded-lg border border-line bg-paper p-5" open={plan.tariff !== null}>
         <summary className="cursor-pointer font-semibold">Your electricity price and AC</summary>
         <p className="mt-3 text-sm text-ink-soft">
           Leave a box empty to use Climate Plot's assumed value
-          {props.metaFailed && " (the planning service is unreachable, so it can't be shown right now)"}.
+          {props.metaFailed && " (the planning service is unreachable, so it can't be shown right now)"}, or read your
+          price off a photo of your bill.
         </p>
+        <div className="mt-4">
+          <BillReader usedRate={plan.tariff} onUse={(rate) => set({ tariff: rate })} />
+        </div>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <NumberField
             id="tariff"
