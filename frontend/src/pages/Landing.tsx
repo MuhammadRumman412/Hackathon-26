@@ -5,7 +5,7 @@ import { Label } from "../components/Label";
 const STEPS = [
   { title: "Your city", detail: "Islamabad, Lahore or Karachi. Each has its own weather." },
   { title: "New house or upgrade", detail: "Building from scratch, or improving the house you live in." },
-  { title: "Which way the house faces", detail: "Or let ClimatePlot pick the best direction for a new build." },
+  { title: "Which way the house faces", detail: "Or let Climate Plot pick the best direction for a new build." },
   { title: "How your family uses the AC", detail: "All day, evenings, only bedrooms at night, or after work." },
   { title: "What you can spend", detail: "Anything from nothing to Rs 30 lakh." },
 ];
@@ -25,7 +25,7 @@ export function Landing() {
         <div className="space-y-6">
           <h1 className="text-5xl font-extrabold leading-[1.02] md:text-6xl">Where should your next rupee go?</h1>
           <p className="max-w-[52ch] text-lg leading-relaxed text-ink-soft">
-            Tell us your city, your house, how your family uses the AC and what you can spend. ClimatePlot works out
+            Tell us your city, your house, how your family uses the AC and what you can spend. Climate Plot works out
             which upgrades (insulation, better windows, shading, an inverter AC or rooftop solar) cut the most
             electricity for that budget.
           </p>

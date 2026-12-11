@@ -36,4 +36,4 @@ export type WindowSize = (typeof WINDOW_SIZES)[number]["key"];
 export const cityName = (key: StationKey) => STATIONS.find((s) => s.key === key)?.city ?? key;
 export const behaviourTitle = (key: BehaviourKey) => BEHAVIOURS.find((b) => b.key === key)?.title ?? key;
 export const facingName = (key: Facing | null) =>
-  key === null ? "Let ClimatePlot choose" : (FACINGS.find((f) => f.key === key)?.name ?? key);
+  key === null ? "Let Climate Plot choose" : (FACINGS.find((f) => f.key === key)?.name ?? key);

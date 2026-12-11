@@ -1,6 +1,6 @@
 // Put website changes live: npm run ship -- "what you changed"
 // Checks the site, commits only frontend/, syncs with main and pushes. The push makes
-// GitHub Pages redeploy https://muhammadrumman412.github.io/Hackathon-26/ in about a minute.
+// Vercel redeploy https://climate-plot.vercel.app/ in about a minute.
 import { execFileSync, execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -47,5 +47,5 @@ try {
   );
 }
 
-console.log("\nPushed. The live site updates in about a minute: https://muhammadrumman412.github.io/Hackathon-26/");
-console.log("Deploy progress: https://github.com/MuhammadRumman412/Hackathon-26/actions");
+console.log("\nPushed. The live site updates in about a minute: https://climate-plot.vercel.app/");
+console.log("Deploy progress: the Vercel check on https://github.com/MuhammadRumman412/Hackathon-26/commits/main");

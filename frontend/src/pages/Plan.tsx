@@ -152,7 +152,7 @@ export function Plan() {
               )}
             </div>
             {plan.mode === "new_build" && (
-              <p className="mt-4 text-sm text-ink-soft">"Don't know" lets ClimatePlot choose the best direction.</p>
+              <p className="mt-4 text-sm text-ink-soft">"Don't know" lets Climate Plot choose the best direction.</p>
             )}
           </fieldset>
         )}
@@ -228,7 +228,7 @@ function BudgetStep({ plan, set }: { plan: PlanState; set: (patch: Partial<PlanS
       <details className="rounded-md border border-line bg-paper p-4">
         <summary className="cursor-pointer font-semibold">Advanced settings</summary>
         <p className="mt-3 text-sm text-ink-soft">
-          Leave a box empty to use ClimatePlot's assumed value
+          Leave a box empty to use Climate Plot's assumed value
           {meta.isError && " (the planning service is unreachable, so it can't be shown right now)"}.
         </p>
         <div className="mt-4 grid gap-5 sm:grid-cols-3">

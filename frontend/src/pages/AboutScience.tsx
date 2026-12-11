@@ -6,7 +6,7 @@ export function AboutScience() {
       <header className="space-y-3">
         <h1 className="text-4xl font-extrabold">How we calculate this</h1>
         <p className="text-lg text-ink-soft">
-          What ClimatePlot works out, how it does it, and what it can't tell you.
+          What Climate Plot works out, how it does it, and what it can't tell you.
         </p>
       </header>
 
@@ -28,7 +28,7 @@ export function AboutScience() {
         <h2 className="text-2xl font-bold">How the plan is chosen</h2>
         <ol className="list-decimal space-y-3 pl-5">
           <li>
-            ClimatePlot simulates a reference house in Islamabad, Lahore and Karachi with every combination of roof
+            Climate Plot simulates a reference house in Islamabad, Lahore and Karachi with every combination of roof
             and wall insulation, glazing, shading overhangs, window size and orientation, using hourly weather for
             each city and four ways families actually use the AC.
           </li>
@@ -67,7 +67,7 @@ export function AboutScience() {
           <li>Your house is not the reference house. Size, shading from neighbours and how well it's built all change the result.</li>
           <li>Savings are shown as a range because the model can be wrong. We never promise a bill.</li>
           <li>Prices change and vary by supplier. Get quotes before you buy.</li>
-          <li>ClimatePlot gives no structural advice. Ask an engineer before adding weight to a roof or changing walls.</li>
+          <li>Climate Plot gives no structural advice. Ask an engineer before adding weight to a roof or changing walls.</li>
           <li>The 3D model is conceptual, not a construction drawing.</li>
         </ul>
       </section>

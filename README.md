@@ -64,6 +64,7 @@ Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` 
 ## Run the backend
 
 From the repository root, use Python 3.11 or newer.
+Live site: **https://climate-plot.vercel.app/** (Vercel rebuilds it automatically on every push to `main`).
 
 ```sh
 python3 -m venv .venv
@@ -76,3 +77,5 @@ Open [interactive API docs](http://localhost:8000/docs) or start the Vite dev se
 The API reads its annual electricity catalogue from disk and works offline.
 For the backend tests, install `pytest httpx` in the same environment and run `python -m pytest -q`.
 See the [backend coverage and examples](contracts/BACKEND.md).
+   `ship` runs lint + build, commits only `frontend/`, pulls the latest `main` (so teammates' work isn't overwritten) and pushes. If lint or build fails, nothing is pushed.
+3. The live site updates about a minute later. Progress: the Vercel check next to the latest commit at https://github.com/MuhammadRumman412/Hackathon-26/commits/main
