@@ -228,7 +228,8 @@ export default function HouseScene({
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
       <div className="relative min-h-[180px] flex-1" aria-hidden="true">
         {/* Edges fade into the page so the ground and the sun's glow never end in a hard cut. */}
-        <div className="fade-edges absolute inset-0">
+        {/* data-lenis-prevent-wheel: the wheel zooms the house here instead of also scrolling the page. */}
+        <div className="fade-edges absolute inset-0" data-lenis-prevent-wheel>
           <Canvas
             shadows="percentage"
             flat

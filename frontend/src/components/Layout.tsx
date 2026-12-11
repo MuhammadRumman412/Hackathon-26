@@ -1,3 +1,5 @@
+import Lenis from "lenis";
+import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Disclaimer } from "./Disclaimer";
 import { Topography } from "./Topography";
@@ -10,8 +12,30 @@ const TERRAIN = {
   inner: { opacity: 0.22, speed: 0, morph: 0, glow: 0, markers: "none", mouseInteraction: false },
 } as const;
 
+/**
+ * Lenis smooth scrolling, set up like the portfolio (Lenis 1.3.27, autoRaf, default feel; it switches
+ * itself off for prefers-reduced-motion). A new page starts at the top, so a glide from the last
+ * page doesn't carry over.
+ */
+function useSmoothScroll(pathname: string) {
+  const lenis = useRef<Lenis | null>(null);
+  useEffect(() => {
+    const instance = new Lenis({ autoRaf: true });
+    lenis.current = instance;
+    return () => {
+      instance.destroy();
+      lenis.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    lenis.current?.scrollTo(0, { immediate: true });
+  }, [pathname]);
+}
+
 export function Layout() {
-  const terrain = TERRAIN[useLocation().pathname === "/" ? "landing" : "inner"];
+  const { pathname } = useLocation();
+  useSmoothScroll(pathname);
+  const terrain = TERRAIN[pathname === "/" ? "landing" : "inner"];
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
       <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">

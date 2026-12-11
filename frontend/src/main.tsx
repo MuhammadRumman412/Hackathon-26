@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Link, RouterProvider } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import "lenis/dist/lenis.css";
 import "./index.css";
 import { AboutScience } from "./pages/AboutScience";
 import { Chat } from "./pages/Chat";
