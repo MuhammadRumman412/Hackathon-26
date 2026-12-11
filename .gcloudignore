@@ -1,0 +1,10 @@
+*
+!Dockerfile
+!api/
+!api/*.py
+!api/requirements-api.txt
+!src/
+!src/*.py
+!data/
+!data/engine/
+!data/engine/annual.csv

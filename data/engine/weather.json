@@ -1,0 +1,23 @@
+[
+  {
+    "city": "Islamabad",
+    "period": "2009-2023",
+    "url": "https://climate.onebuilding.org/WMO_Region_2_Asia/PAK_Pakistan/IS_Islamabad/PAK_IS_Islamabad.City.415770_TMYx.2009-2023.zip",
+    "original": "PAK_IS_Islamabad.City.415770_TMYx.2009-2023.epw",
+    "sha256": "101057552499fc42ff8ef2c05a3b591bdda4910cfcbe9c2e39e9b1d4e06c9551"
+  },
+  {
+    "city": "Lahore",
+    "period": "2009-2023",
+    "url": "https://climate.onebuilding.org/WMO_Region_2_Asia/PAK_Pakistan/PB_Punjab/PAK_PB_Lahore-Iqbal.Intl.AP.416410_TMYx.2009-2023.zip",
+    "original": "PAK_PB_Lahore-Iqbal.Intl.AP.416410_TMYx.2009-2023.epw",
+    "sha256": "0f0f430d32d92eaa73b78677594273528a611b9baa34986029b905292f66b2f0"
+  },
+  {
+    "city": "Karachi",
+    "period": "2009-2023",
+    "url": "https://climate.onebuilding.org/WMO_Region_2_Asia/PAK_Pakistan/SD_Sindh/PAK_SD_Karachi-Jinnah.Intl.AP.417800_TMYx.2009-2023.zip",
+    "original": "PAK_SD_Karachi-Jinnah.Intl.AP.417800_TMYx.2009-2023.epw",
+    "sha256": "ba29671501edb72ea638d75c4058bd5846c865fc980fe27b526206a3ad3adf84"
+  }
+]
