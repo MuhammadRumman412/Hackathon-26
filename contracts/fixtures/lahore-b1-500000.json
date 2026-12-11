@@ -27,10 +27,10 @@
       "objective": "annual_net_cost"
     },
     "recommended": {
-      "design_key": "NE-15-50-75",
+      "design_key": "NW-15-50-75",
       "mode": "new_build",
       "options": {
-        "orientation": "NE",
+        "orientation": "NW",
         "wwr": 0.15,
         "wall": "50 mm insulation",
         "roof": "50 mm insulation",
@@ -41,9 +41,9 @@
         "50 mm insulation",
         "Overhang"
       ],
-      "annual_kwh_SIMULATED": 9916.543,
-      "annual_bill_pkr_ASSUMPTION": 594992.58,
-      "saving_pct_SIMULATED": 47.0,
+      "annual_kwh_SIMULATED": 9107.364,
+      "annual_bill_pkr_ASSUMPTION": 546441.86,
+      "saving_pct_SIMULATED": 45.3,
       "confidence": "medium",
       "saving_range_pct_SIMULATED": null,
       "saving_pct_eplus_BENCHMARK": null,
@@ -58,107 +58,19 @@
           "cost_pkr_ASSUMPTION": 92400
         }
       ],
-      "payback_years_ASSUMPTION": 0.54,
-      "npv_10y_pkr_ASSUMPTION": 4998061.06,
-      "peak_cooling_kw_SIMULATED": 75.3183,
+      "payback_years_ASSUMPTION": 0.63,
+      "npv_10y_pkr_ASSUMPTION": 4242027.9,
+      "peak_cooling_kw_SIMULATED": 70.4938,
       "suggested_ac_tons_SIMULATED": null,
       "heat_resilience": null,
       "ac": null,
       "pv": null,
       "reference": {
-        "design_key": "NE-25-0-0",
-        "annual_kwh_SIMULATED": 18722.045
+        "design_key": "NW-25-0-0",
+        "annual_kwh_SIMULATED": 16652.811
       }
     },
     "alternatives": [
-      {
-        "design_key": "SW-15-50-75",
-        "mode": "new_build",
-        "options": {
-          "orientation": "SW",
-          "wwr": 0.15,
-          "wall": "50 mm insulation",
-          "roof": "50 mm insulation",
-          "glazing": "single clear",
-          "overhang": "0.75 m"
-        },
-        "option_names": [
-          "50 mm insulation",
-          "Overhang"
-        ],
-        "annual_kwh_SIMULATED": 9916.543,
-        "annual_bill_pkr_ASSUMPTION": 594992.58,
-        "saving_pct_SIMULATED": 47.0,
-        "confidence": "medium",
-        "saving_range_pct_SIMULATED": null,
-        "saving_pct_eplus_BENCHMARK": null,
-        "incremental_cost_pkr_ASSUMPTION": 371040,
-        "spend_breakdown": [
-          {
-            "item": "50 mm insulation",
-            "cost_pkr_ASSUMPTION": 278640
-          },
-          {
-            "item": "Overhang",
-            "cost_pkr_ASSUMPTION": 92400
-          }
-        ],
-        "payback_years_ASSUMPTION": 0.54,
-        "npv_10y_pkr_ASSUMPTION": 4998061.06,
-        "peak_cooling_kw_SIMULATED": 75.3183,
-        "suggested_ac_tons_SIMULATED": null,
-        "heat_resilience": null,
-        "ac": null,
-        "pv": null,
-        "reference": {
-          "design_key": "SW-25-0-0",
-          "annual_kwh_SIMULATED": 18722.045
-        }
-      },
-      {
-        "design_key": "NW-15-50-75",
-        "mode": "new_build",
-        "options": {
-          "orientation": "NW",
-          "wwr": 0.15,
-          "wall": "50 mm insulation",
-          "roof": "50 mm insulation",
-          "glazing": "single clear",
-          "overhang": "0.75 m"
-        },
-        "option_names": [
-          "50 mm insulation",
-          "Overhang"
-        ],
-        "annual_kwh_SIMULATED": 9919.726,
-        "annual_bill_pkr_ASSUMPTION": 595183.57,
-        "saving_pct_SIMULATED": 46.9,
-        "confidence": "medium",
-        "saving_range_pct_SIMULATED": null,
-        "saving_pct_eplus_BENCHMARK": null,
-        "incremental_cost_pkr_ASSUMPTION": 371040,
-        "spend_breakdown": [
-          {
-            "item": "50 mm insulation",
-            "cost_pkr_ASSUMPTION": 278640
-          },
-          {
-            "item": "Overhang",
-            "cost_pkr_ASSUMPTION": 92400
-          }
-        ],
-        "payback_years_ASSUMPTION": 0.54,
-        "npv_10y_pkr_ASSUMPTION": 4972100.18,
-        "peak_cooling_kw_SIMULATED": 75.5306,
-        "suggested_ac_tons_SIMULATED": null,
-        "heat_resilience": null,
-        "ac": null,
-        "pv": null,
-        "reference": {
-          "design_key": "NW-25-0-0",
-          "annual_kwh_SIMULATED": 18681.96
-        }
-      },
       {
         "design_key": "SE-15-50-75",
         "mode": "new_build",
@@ -174,9 +86,9 @@
           "50 mm insulation",
           "Overhang"
         ],
-        "annual_kwh_SIMULATED": 9919.726,
-        "annual_bill_pkr_ASSUMPTION": 595183.57,
-        "saving_pct_SIMULATED": 46.9,
+        "annual_kwh_SIMULATED": 9107.364,
+        "annual_bill_pkr_ASSUMPTION": 546441.86,
+        "saving_pct_SIMULATED": 45.3,
         "confidence": "medium",
         "saving_range_pct_SIMULATED": null,
         "saving_pct_eplus_BENCHMARK": null,
@@ -191,22 +103,110 @@
             "cost_pkr_ASSUMPTION": 92400
           }
         ],
-        "payback_years_ASSUMPTION": 0.54,
-        "npv_10y_pkr_ASSUMPTION": 4972100.18,
-        "peak_cooling_kw_SIMULATED": 75.5306,
+        "payback_years_ASSUMPTION": 0.63,
+        "npv_10y_pkr_ASSUMPTION": 4242027.9,
+        "peak_cooling_kw_SIMULATED": 70.4938,
         "suggested_ac_tons_SIMULATED": null,
         "heat_resilience": null,
         "ac": null,
         "pv": null,
         "reference": {
           "design_key": "SE-25-0-0",
-          "annual_kwh_SIMULATED": 18681.96
+          "annual_kwh_SIMULATED": 16652.811
+        }
+      },
+      {
+        "design_key": "NE-15-50-75",
+        "mode": "new_build",
+        "options": {
+          "orientation": "NE",
+          "wwr": 0.15,
+          "wall": "50 mm insulation",
+          "roof": "50 mm insulation",
+          "glazing": "single clear",
+          "overhang": "0.75 m"
+        },
+        "option_names": [
+          "50 mm insulation",
+          "Overhang"
+        ],
+        "annual_kwh_SIMULATED": 9108.135,
+        "annual_bill_pkr_ASSUMPTION": 546488.12,
+        "saving_pct_SIMULATED": 45.4,
+        "confidence": "medium",
+        "saving_range_pct_SIMULATED": null,
+        "saving_pct_eplus_BENCHMARK": null,
+        "incremental_cost_pkr_ASSUMPTION": 371040,
+        "spend_breakdown": [
+          {
+            "item": "50 mm insulation",
+            "cost_pkr_ASSUMPTION": 278640
+          },
+          {
+            "item": "Overhang",
+            "cost_pkr_ASSUMPTION": 92400
+          }
+        ],
+        "payback_years_ASSUMPTION": 0.63,
+        "npv_10y_pkr_ASSUMPTION": 4257564.92,
+        "peak_cooling_kw_SIMULATED": 70.4468,
+        "suggested_ac_tons_SIMULATED": null,
+        "heat_resilience": null,
+        "ac": null,
+        "pv": null,
+        "reference": {
+          "design_key": "NE-25-0-0",
+          "annual_kwh_SIMULATED": 16679.477
+        }
+      },
+      {
+        "design_key": "SW-15-50-75",
+        "mode": "new_build",
+        "options": {
+          "orientation": "SW",
+          "wwr": 0.15,
+          "wall": "50 mm insulation",
+          "roof": "50 mm insulation",
+          "glazing": "single clear",
+          "overhang": "0.75 m"
+        },
+        "option_names": [
+          "50 mm insulation",
+          "Overhang"
+        ],
+        "annual_kwh_SIMULATED": 9108.135,
+        "annual_bill_pkr_ASSUMPTION": 546488.12,
+        "saving_pct_SIMULATED": 45.4,
+        "confidence": "medium",
+        "saving_range_pct_SIMULATED": null,
+        "saving_pct_eplus_BENCHMARK": null,
+        "incremental_cost_pkr_ASSUMPTION": 371040,
+        "spend_breakdown": [
+          {
+            "item": "50 mm insulation",
+            "cost_pkr_ASSUMPTION": 278640
+          },
+          {
+            "item": "Overhang",
+            "cost_pkr_ASSUMPTION": 92400
+          }
+        ],
+        "payback_years_ASSUMPTION": 0.63,
+        "npv_10y_pkr_ASSUMPTION": 4257564.92,
+        "peak_cooling_kw_SIMULATED": 70.4468,
+        "suggested_ac_tons_SIMULATED": null,
+        "heat_resilience": null,
+        "ac": null,
+        "pv": null,
+        "reference": {
+          "design_key": "SW-25-0-0",
+          "annual_kwh_SIMULATED": 16679.477
         }
       }
     ],
     "reference": {
-      "design_key": "NE-25-0-0",
-      "annual_kwh_SIMULATED": 18722.045
+      "design_key": "NW-25-0-0",
+      "annual_kwh_SIMULATED": 16652.811
     },
     "next_100k": null,
     "conventional_rules_result": null,
