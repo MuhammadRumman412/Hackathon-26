@@ -2,6 +2,7 @@ import Lenis from "lenis";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Disclaimer } from "./Disclaimer";
+import { AskGeminiButton, GeminiSpark } from "./Gemini";
 import { Topography } from "./Topography";
 
 // The landing page gets the live, touchable terrain; inner pages keep a faint, still copy so the
@@ -74,15 +75,15 @@ export function Layout() {
             >
               How we calculate
             </NavLink>
-            {/* Under 385px the logo and the plan button fill the bar; the footer and landing page link the chat there. */}
+            {/* Phones use the floating Ask Gemini button instead. */}
             <NavLink
               to="/chat"
               className={({ isActive }) =>
-                `hidden min-[385px]:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
+                `hidden items-center gap-1.5 sm:flex ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
               }
             >
-              <span className="sm:hidden">Ask</span>
-              <span className="hidden sm:inline">Ask the assistant</span>
+              <GeminiSpark className="size-4" />
+              Ask Gemini
             </NavLink>
             <NavLink
               to="/plan"
@@ -99,7 +100,8 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="relative z-10 border-t border-line bg-paper/80">
-        <div className="mx-auto grid max-w-6xl gap-4 px-5 py-8 md:grid-cols-[1fr_auto] md:items-end">
+        {/* Extra room at the bottom on phones so the floating button never covers the footer text. */}
+        <div className="mx-auto grid max-w-6xl gap-4 px-5 pt-8 pb-24 sm:pb-8 md:grid-cols-[1fr_auto] md:items-end">
           <div className="space-y-2">
             <Disclaimer />
             <p className="text-sm text-ink-soft">
@@ -107,16 +109,12 @@ export function Layout() {
               assistant by Google Gemini.
             </p>
           </div>
-          <div className="flex gap-5 text-sm font-semibold text-shade sm:hidden">
-            <Link to="/chat" className="underline underline-offset-2">
-              Ask the assistant
-            </Link>
-            <Link to="/about-the-science" className="underline underline-offset-2">
-              How we calculate
-            </Link>
-          </div>
+          <Link to="/about-the-science" className="text-sm font-semibold text-shade underline underline-offset-2 sm:hidden">
+            How we calculate
+          </Link>
         </div>
       </footer>
+      {pathname !== "/chat" && <AskGeminiButton />}
     </div>
   );
 }

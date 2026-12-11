@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { compareCities, getMeta, pareto } from "../api/client";
+import { GeminiSpark } from "../components/Gemini";
 import { House3D } from "../components/house3d/House3DLazy";
 import { Label } from "../components/Label";
 import { CityTiles, DesignGrid, FitScatter, SunDay } from "../components/LandingVisuals";
@@ -38,8 +39,9 @@ export function Landing() {
             <Link to="/plan" className="rounded-md bg-shade px-5 py-3 text-lg font-semibold text-paper hover:bg-shade/85">
               Plan my upgrades
             </Link>
-            <Link to="/chat" className="font-semibold text-shade underline underline-offset-4">
-              Or just ask, in English or Urdu
+            <Link to="/chat" className="inline-flex items-center gap-2 font-semibold text-shade underline underline-offset-4">
+              <GeminiSpark className="size-4" />
+              Ask Gemini, in English or Urdu
             </Link>
             <Link to="/about-the-science" className="font-semibold text-shade underline underline-offset-4">
               How we calculate

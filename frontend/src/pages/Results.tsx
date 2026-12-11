@@ -6,6 +6,7 @@ import type { DesignCard, RecommendRequest, RecommendResponse, RevisionResponse,
 import { CityBars } from "../components/CityBars";
 import { DesignChart } from "../components/DesignChart";
 import { Disclaimer } from "../components/Disclaimer";
+import { GeminiSpark } from "../components/Gemini";
 import { House3D } from "../components/house3d/House3DLazy";
 import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
@@ -168,15 +169,18 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
             Don't like part of this design?
           </h2>
           <p className="mt-1 text-ink-soft">
-            Tell the assistant what to change (windows, direction, insulation, overhangs). It reruns the numbers and
-            shows how your bill moves.
+            Tell Gemini what to change (windows, direction, insulation, overhangs). It reruns the numbers and shows
+            how your bill moves.
           </p>
         </div>
         <Link
           to={`/chat?${chatQuery(params, shown.design_key)}`}
-          className="rounded-md bg-shade px-5 py-3 font-semibold text-paper hover:bg-shade/85"
+          className="inline-flex items-center gap-2.5 rounded-md bg-shade px-5 py-3 font-semibold text-paper hover:bg-shade/85"
         >
-          Ask about this plan
+          <span className="grid size-6 place-items-center rounded-full bg-paper">
+            <GeminiSpark className="size-4" />
+          </span>
+          Ask Gemini about this plan
         </Link>
       </section>
 

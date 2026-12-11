@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { chat } from "../api/client";
 import type { ChatPlan, ChatResponse, ChatTurn, DesignChange, NeedField } from "../api/types";
+import { GeminiSpark } from "../components/Gemini";
 import { Label } from "../components/Label";
 import { designChanges, designSummary, optionsFromKey } from "../lib/design";
 import { formatPct, formatPkr } from "../lib/format";
@@ -75,7 +76,10 @@ export function Chat() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col px-5 py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="text-3xl font-bold">{startPlan ? "Ask about your plan" : "Describe your house"}</h1>
+        <h1 className="flex items-center gap-3 text-3xl font-bold">
+          <GeminiSpark className="size-7" />
+          {startPlan ? "Ask Gemini about your plan" : "Ask Gemini about your house"}
+        </h1>
         <div role="group" aria-label="Reply language" className="flex rounded-md border border-line text-sm">
           {(["en", "ur"] as const).map((l) => (
             <button
