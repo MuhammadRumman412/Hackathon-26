@@ -11,7 +11,22 @@ const NAV = [
 export function Layout() {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
-      <Topography color="#2c4f86" lineCount={22} lineWidth={1.1} tilt={32} speed={0.08} morph={0.08} glow={0.2} brightness={0.8} opacity={0.42} lightMode />
+      <Topography
+        color="#4f7cff"
+        lineCount={22}
+        lineWidth={1.2}
+        elevation={0.75}
+        foreground={0}
+        tilt={32}
+        speed={0.4}
+        direction="forward"
+        glow={1.2}
+        depthOfField={0.4}
+        fog={0.35}
+        hoverEffect="lift"
+        clickEffect="pulse"
+        markers="plus"
+      />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-2"
