@@ -174,7 +174,8 @@ Response:
 - Gemini (model from `GEMINI_MODEL`, default `gemini-3.8-flash`) calls these tools, all backed by the same engine as `/recommend`: `recommend_plan`, `preview_design_change` (change facing, window size, insulation or overhang of the current design), `compare_cities`, `compare_facings`, and `ask_user` (fills `needs`).
 - `design_change` is `null` unless the user changed part of the design this turn. `plan` is `null` until a plan exists.
 - `grounding_ok`: every number in `reply` matches a tool result or the conversation (lakh/crore words understood, 1.5% rounding allowed, counts below 13 exempt). On a mismatch the model rewrites once; if it still fails, `grounding_ok` is `false`. `numbers_checked` counts the numbers in `reply`.
-- Errors: `503` with a string `detail` when the server has no `GEMINI_API_KEY` or Gemini's rate limit is hit; `502` when Gemini can't be reached.
+- If a Gemini call fails (overloaded, rate limit), the whole turn reruns on the next free model (`gemini-3.6-flash`, then `gemini-2.5-flash`); `model` names the one that answered.
+- Errors: `503` with a string `detail` when the server has no `GEMINI_API_KEY` or every model hit its rate limit; `502` (detail includes Gemini's status) when no model answered.
 
 ## `GET /api/health`
 

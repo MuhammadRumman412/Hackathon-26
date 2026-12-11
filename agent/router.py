@@ -16,6 +16,8 @@ from agent.grounding import numbers, ungrounded
 from api.models import RecommendRequest
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+# Free-tier models with their own quotas; a turn that fails on one model is rerun on the next.
+FALLBACKS = ["gemini-3.6-flash", "gemini-2.5-flash"]
 MAX_ROUNDS = 6
 HISTORY_TURNS = 12
 
@@ -87,12 +89,23 @@ def client() -> genai.Client:
     return genai.Client(api_key=key)
 
 
-def _config(system: str) -> types.GenerateContentConfig:
+class _Failed(Exception):
+    def __init__(self, err: errors.APIError):
+        super().__init__(f"{err.code} {err.status}")
+        self.code, self.status = err.code, err.status
+
+
+def _config(system: str, model: str) -> types.GenerateContentConfig:
+    thinking = (
+        types.ThinkingConfig(thinking_budget=0)
+        if model.startswith("gemini-2")
+        else types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
+    )
     return types.GenerateContentConfig(
         system_instruction=system,
         tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in tools.DECLARATIONS])],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-        thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
+        thinking_config=thinking,
         temperature=0.3,
     )
 
@@ -104,26 +117,37 @@ def _system(req: ChatRequest, state: State) -> str:
     return f"{SYSTEM}\n{LANGUAGE[req.locale]}\nCurrent plan: {plan}"
 
 
-def _generate(gemini, contents, config):
+def _generate(gemini, model, contents, config):
     try:
-        return gemini.models.generate_content(model=MODEL, contents=contents, config=config)
+        return gemini.models.generate_content(model=model, contents=contents, config=config)
     except errors.APIError as err:
-        if err.code == 429:
-            raise HTTPException(
-                503, "The assistant has hit Gemini's free-tier limit. Try again in a minute, or use the planner."
-            ) from None
         # Runtime logs keep Gemini's own message; the user sees only its status.
-        print(f"Gemini error {err.code} {err.status}: {err.message}", file=sys.stderr)
-        raise HTTPException(
-            502, f"The assistant couldn't reach Gemini ({err.code} {err.status}). Try again in a moment."
-        ) from None
+        print(f"Gemini error on {model}: {err.code} {err.status}: {err.message}", file=sys.stderr)
+        raise _Failed(err) from None
 
 
 @router.post("/chat")
 def chat(req: ChatRequest):
     gemini = client()
+    failures = []
+    for model in dict.fromkeys([MODEL, *FALLBACKS]):
+        try:
+            return _turn(req, gemini, model)
+        except _Failed as err:
+            failures.append(err)
+    if all(f.code == 429 for f in failures):
+        raise HTTPException(
+            503, "The assistant has hit Gemini's free-tier limit. Try again in a minute, or use the planner."
+        )
+    last = failures[-1]
+    raise HTTPException(
+        502, f"The assistant couldn't reach Gemini ({last.code} {last.status}). Try again in a moment."
+    )
+
+
+def _turn(req: ChatRequest, gemini, model: str) -> dict:
     state = State(req.plan)
-    config = _config(_system(req, state))
+    config = _config(_system(req, state), model)
     # Gemini wants alternating turns; a failed request leaves two user turns in a row, so merge them.
     contents: list[types.Content] = []
     for role, text in [
@@ -141,7 +165,7 @@ def chat(req: ChatRequest):
     sources = [config.system_instruction, req.message, *(t.text for t in req.history)]
     calls, needs, reply = [], [], None
     for _ in range(MAX_ROUNDS):
-        response = _generate(gemini, contents, config)
+        response = _generate(gemini, model, contents, config)
         if not response.function_calls:
             reply = response.text or ""
             break
@@ -183,8 +207,11 @@ def chat(req: ChatRequest):
                 ))],
             ),
         ]
-        retry = _generate(gemini, contents, config)
-        if not retry.function_calls and retry.text:
+        try:
+            retry = _generate(gemini, model, contents, config)
+        except _Failed:
+            retry = None  # keep the first reply, flagged
+        if retry is not None and not retry.function_calls and retry.text:
             reply = retry.text
             bad = ungrounded(reply, allowed)
 
@@ -198,5 +225,5 @@ def chat(req: ChatRequest):
         needs=needs,
         grounding_ok=not bad,
         numbers_checked=len(numbers(reply)),
-        model=MODEL,
+        model=model,
     )

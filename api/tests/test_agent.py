@@ -117,12 +117,32 @@ def test_tool_errors_reach_the_model(monkeypatch):
     assert body["recommendation"] is None
 
 
-def test_missing_key_and_rate_limit(monkeypatch):
+def gemini_error(code, status):
+    return errors.APIError(code, {"error": {"code": code, "status": status, "message": "test"}})
+
+
+MODELS = list(dict.fromkeys([router.MODEL, *router.FALLBACKS]))
+
+
+def test_missing_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     response = client.post("/api/agent/chat", json={"message": "hi"})
     assert response.status_code == 503 and "Gemini API key" in response.json()["detail"]
-    limited = chat(monkeypatch, errors.APIError(429, {"error": {"message": "quota"}}))
-    assert limited.status_code == 503 and "limit" in limited.json()["detail"]
+
+
+def test_unavailable_model_falls_back_to_the_next(monkeypatch):
+    body = chat(
+        monkeypatch, gemini_error(503, "UNAVAILABLE"), call("ask_user", needs=["station"], question="Which city?")
+    ).json()
+    assert body["model"] == MODELS[1] and body["needs"] == ["station"]
+
+
+@pytest.mark.parametrize(
+    "code,status,http,text", [(429, "RESOURCE_EXHAUSTED", 503, "limit"), (503, "UNAVAILABLE", 502, "503 UNAVAILABLE")]
+)
+def test_every_model_failing(monkeypatch, code, status, http, text):
+    response = chat(monkeypatch, *[gemini_error(code, status) for _ in MODELS])
+    assert response.status_code == http and text in response.json()["detail"]
 
 
 @pytest.mark.parametrize(
