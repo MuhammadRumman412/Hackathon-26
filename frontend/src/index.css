@@ -57,6 +57,13 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+  /* Feathers all four edges of a 3D view into the page, so nothing ends in a hard cut. */
+  .fade-edges {
+    mask-image:
+      linear-gradient(to right, transparent, #000 12%, #000 88%, transparent),
+      linear-gradient(to bottom, transparent, #000 10%, #000 86%, transparent);
+    mask-composite: intersect;
+  }
 }
 
 /* One orchestrated reveal: the results arrive in reading order. */

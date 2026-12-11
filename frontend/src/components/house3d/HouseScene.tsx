@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
-import { Vector3 } from "three";
+import { AdditiveBlending, Color, Vector3 } from "three";
 import type { HouseOptions } from "./House3DLazy";
 import { Compass, GROUND_RADIUS } from "./Compass";
 import { HouseModel } from "./HouseModel";
 import { COLORS } from "./palette";
+import { radialTexture } from "./radial";
 import {
   DAY_OF_YEAR,
   SEASON_LABEL,
@@ -59,15 +60,43 @@ function smoothstep(edge0: number, edge1: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
+// Low sun burns orange, high sun warm white; the light on the house follows the same shift.
+const GLOW_LOW = new Color("#ff8a3d");
+const GLOW_HIGH = new Color("#ffd27a");
+const LIGHT_LOW = new Color("#ffb27a");
+const LIGHT_HIGH = new Color("#fff1d8");
+const SUN_CORE = "#fff6e0";
+// Soft falloff with no visible edge; the outer layers reuse it at larger sizes.
+const GLOW_STOPS: [number, number][] = [
+  [0, 1],
+  [0.12, 0.78],
+  [0.28, 0.42],
+  [0.5, 0.15],
+  [0.75, 0.04],
+  [1, 0],
+];
+// Additive glow layers, in world units: a tight corona, a halo, and a faint wash that lights the sky.
+const GLOW_LAYERS = [
+  { size: 6, opacity: 1 },
+  { size: 18, opacity: 0.85 },
+  { size: 40, opacity: 0.35 },
+] as const;
+
 function Sun({ position }: { position: SunPosition }) {
   // 0 below the horizon, 1 once the sun is ~7° up.
   const daylight = smoothstep(-0.03, 0.12, position.altitude);
+  // The glow lingers a little past sunset, like the sky does.
+  const glow = smoothstep(-0.07, 0.04, position.altitude);
+  const warmth = smoothstep(0, 0.55, position.altitude);
   const light = sunVector(
     { altitude: Math.max(position.altitude, 0.02), azimuth: position.azimuth },
     LIGHT_DISTANCE,
   );
   const disc = sunVector(position, SUN_DRAW_DISTANCE);
   const shadowExtent = GROUND_RADIUS;
+  const glowTexture = useMemo(() => radialTexture(GLOW_STOPS), []);
+  useEffect(() => () => glowTexture.dispose(), [glowTexture]);
+  const glowColor = new Color().lerpColors(GLOW_LOW, GLOW_HIGH, warmth);
 
   return (
     <>
@@ -75,7 +104,8 @@ function Sun({ position }: { position: SunPosition }) {
       <hemisphereLight color="#ffffff" groundColor={COLORS.ground} intensity={0.6 + 0.5 * daylight} />
       <directionalLight
         position={light}
-        intensity={2.4 * daylight}
+        color={new Color().lerpColors(LIGHT_LOW, LIGHT_HIGH, warmth)}
+        intensity={2.6 * daylight}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -87,16 +117,27 @@ function Sun({ position }: { position: SunPosition }) {
         shadow-camera-near={1}
         shadow-camera-far={LIGHT_DISTANCE * 2}
       />
-      {position.altitude > -0.05 && (
+      {glow > 0 && (
         <group position={disc}>
           <mesh>
-            <sphereGeometry args={[0.55, 24, 16]} />
-            <meshBasicMaterial color={COLORS.sun} />
+            <sphereGeometry args={[0.62, 32, 16]} />
+            <meshBasicMaterial color={SUN_CORE} toneMapped={false} />
           </mesh>
-          <mesh>
-            <sphereGeometry args={[0.95, 24, 16]} />
-            <meshBasicMaterial color={COLORS.sun} transparent opacity={0.22} depthWrite={false} />
-          </mesh>
+          {/* Drawn over everything, like light scattering in the eye, so the sun blooms past
+              the roof edge instead of being clipped by it. */}
+          {GLOW_LAYERS.map(({ size, opacity }, i) => (
+            <sprite key={size} scale={[size, size, 1]} renderOrder={10 - i}>
+              <spriteMaterial
+                alphaMap={glowTexture}
+                color={glowColor}
+                opacity={opacity * glow}
+                blending={AdditiveBlending}
+                depthWrite={false}
+                depthTest={false}
+                toneMapped={false}
+              />
+            </sprite>
+          ))}
         </group>
       )}
     </>
@@ -186,7 +227,8 @@ export default function HouseScene({
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
       <div className="relative min-h-[180px] flex-1" aria-hidden="true">
-        <div className="absolute inset-0">
+        {/* Edges fade into the page so the ground and the sun's glow never end in a hard cut. */}
+        <div className="fade-edges absolute inset-0">
           <Canvas
             shadows="percentage"
             flat

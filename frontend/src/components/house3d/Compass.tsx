@@ -1,11 +1,22 @@
-import { memo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { COLORS } from "./palette";
+import { radialTexture } from "./radial";
 
 export const GROUND_RADIUS = 13.5;
+// The ground disc runs past GROUND_RADIUS and fades to nothing, so the plot melts into the page.
+const FADE_RADIUS = 18;
 const RING_RADIUS = 10;
 const LETTER_RADIUS = 11.8;
 const LETTER_SIZE = 1.1;
 const STROKE = 0.17;
+// Solid out past the compass letters (~12.5 of 18), then a soft fall-off to the rim.
+const GROUND_STOPS: [number, number][] = [
+  [0, 1],
+  [0.7, 1],
+  [0.84, 0.5],
+  [0.94, 0.12],
+  [1, 0],
+];
 
 type Point = [number, number];
 type Stroke = [Point, Point];
@@ -74,11 +85,13 @@ function GroundLetter({ letter, x, z }: { letter: keyof typeof LETTERS; x: numbe
 }
 
 export const Compass = memo(function Compass() {
+  const fade = useMemo(() => radialTexture(GROUND_STOPS), []);
+  useEffect(() => () => fade.dispose(), [fade]);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[GROUND_RADIUS, 96]} />
-        <meshStandardMaterial color={COLORS.ground} roughness={1} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow renderOrder={-1}>
+        <circleGeometry args={[FADE_RADIUS, 96]} />
+        <meshStandardMaterial color={COLORS.ground} roughness={1} alphaMap={fade} transparent depthWrite={false} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} receiveShadow>
         <ringGeometry args={[RING_RADIUS - 0.05, RING_RADIUS + 0.05, 128]} />
