@@ -2,7 +2,7 @@
 !Dockerfile
 !api/
 !api/*.py
-!api/requirements-api.txt
+!requirements.txt
 !src/
 !src/*.py
 !data/

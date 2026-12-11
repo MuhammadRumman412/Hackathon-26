@@ -69,7 +69,7 @@ Live site: **https://climate-plot.vercel.app/** (Vercel rebuilds it automaticall
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r api/requirements-api.txt
+python -m pip install -r requirements.txt
 python -m uvicorn api.main:app --port 8000
 ```
 
