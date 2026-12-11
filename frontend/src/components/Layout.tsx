@@ -18,7 +18,7 @@ export function Layout() {
       >
         Skip to content
       </a>
-      <header className="border-b border-line">
+      <header className="relative z-10 border-b border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-8 gap-y-2 px-5 py-4">
           <Link to="/" className="text-xl font-extrabold [font-variation-settings:'wdth'_125]">
             Climate Plot
@@ -41,10 +41,10 @@ export function Layout() {
           </nav>
         </div>
       </header>
-      <main id="main" className="flex-1">
+      <main id="main" className="relative z-10 flex-1">
         <Outlet />
       </main>
-      <footer className="border-t border-line">
+      <footer className="relative z-10 border-t border-line">
         <div className="mx-auto max-w-6xl space-y-2 px-5 py-6">
           <Disclaimer />
           <p className="text-sm text-ink-soft">
