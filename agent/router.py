@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import uuid
 from typing import Literal
 
@@ -111,7 +112,11 @@ def _generate(gemini, contents, config):
             raise HTTPException(
                 503, "The assistant has hit Gemini's free-tier limit. Try again in a minute, or use the planner."
             ) from None
-        raise HTTPException(502, "The assistant couldn't reach Gemini. Try again in a moment.") from None
+        # Runtime logs keep Gemini's own message; the user sees only its status.
+        print(f"Gemini error {err.code} {err.status}: {err.message}", file=sys.stderr)
+        raise HTTPException(
+            502, f"The assistant couldn't reach Gemini ({err.code} {err.status}). Try again in a moment."
+        ) from None
 
 
 @router.post("/chat")
