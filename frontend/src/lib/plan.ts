@@ -1,10 +1,12 @@
 // The plan lives in the URL query so any plan can be shared or reopened.
-import type { BehaviourKey, Facing, Mode, RecommendRequest, StationKey } from "../api/types";
+import type { BehaviourKey, Facing, Mode, RecommendRequest, ResolvedInputs, StationKey } from "../api/types";
 import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES, type WindowSize } from "./vocab";
 
-export const BUDGET_MAX = 3_000_000;
-export const BUDGET_STEP = 25_000;
+// The most expensive design in the catalogue costs about Rs 5.9 lakh, so Rs 10 lakh covers every option.
+export const BUDGET_MAX = 1_000_000;
+export const BUDGET_STEP = 10_000;
 export const BUDGET_DEFAULT = 500_000;
+export const BUDGET_PRESETS = [100_000, 250_000, 400_000, 600_000];
 
 export interface PlanState {
   station: StationKey | null;
@@ -16,10 +18,9 @@ export interface PlanState {
   budget: number;
   tariff: number | null;
   cop: number | null;
-  buyback: number | null;
-  inverter: boolean;
-  solar: boolean;
 }
+
+export const STEP_COUNT = 5;
 
 function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | null {
   return allowed.includes(value as T) ? (value as T) : null;
@@ -47,9 +48,6 @@ export function readPlan(q: URLSearchParams): PlanState {
         : BUDGET_DEFAULT,
     tariff: positive(q.get("tariff")),
     cop: positive(q.get("cop")),
-    buyback: positive(q.get("buyback")),
-    inverter: q.get("inverter") === "1",
-    solar: q.get("solar") === "1",
   };
 }
 
@@ -63,9 +61,6 @@ export function writePlan(p: PlanState): URLSearchParams {
   q.set("budget", String(p.budget));
   if (p.tariff !== null) q.set("tariff", String(p.tariff));
   if (p.cop !== null) q.set("cop", String(p.cop));
-  if (p.buyback !== null) q.set("buyback", String(p.buyback));
-  if (p.inverter) q.set("inverter", "1");
-  if (p.solar) q.set("solar", "1");
   return q;
 }
 
@@ -87,29 +82,23 @@ export function toRequest(p: PlanState): RecommendRequest | null {
     mode: p.mode,
     plot_facing: p.facing,
     current_wwr: p.mode === "retrofit" ? (WINDOW_SIZES.find((w) => w.key === p.windows)?.wwr ?? null) : null,
-    include_ac_choice: p.inverter,
-    include_pv: p.solar,
     tariff_pkr_per_kwh: p.tariff,
-    buyback_pkr_per_kwh: p.buyback,
     cop_cool: p.cop,
   };
 }
 
-/** Plan query for a request the agent produced, so chat results open on /results. */
-export function requestToQuery(r: RecommendRequest): URLSearchParams {
+/** Plan query for a request the server echoed back, so other views open on /results. */
+export function requestToQuery(r: RecommendRequest | ResolvedInputs): URLSearchParams {
   const windows = WINDOW_SIZES.find((w) => w.wwr === r.current_wwr)?.key ?? null;
   return writePlan({
     station: r.station,
-    mode: r.mode,
+    mode: r.mode ?? "new_build",
     windows,
-    facing: r.plot_facing,
+    facing: r.plot_facing ?? null,
     facingChosen: true,
     behaviour: r.behaviour,
     budget: r.budget_pkr,
-    tariff: r.tariff_pkr_per_kwh,
-    cop: r.cop_cool,
-    buyback: r.buyback_pkr_per_kwh,
-    inverter: r.include_ac_choice,
-    solar: r.include_pv,
+    tariff: r.tariff_pkr_per_kwh ?? null,
+    cop: r.cop_cool ?? null,
   });
 }

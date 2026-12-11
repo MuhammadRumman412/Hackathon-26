@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Query
 from pydantic import Field, model_validator
 
 from api.models import RecommendRequest
@@ -63,6 +63,7 @@ def meta():
         defaults={k + "_ASSUMPTION": v for k, v in DEFAULTS.items()}
         | {"buyback_pkr_per_kwh_ASSUMPTION": None},
         price_provenance={k: "ASSUMPTION (illustrative prototype rate)" for k in RATES},
+        rates_pkr_per_m2_ASSUMPTION=RATES,
         floor_area_m2=120,
         weather=dict(source=engine.WEATHER_SOURCE, period=engine.WEATHER_PERIOD),
         disclaimer=engine.NOTE,
@@ -85,6 +86,7 @@ def pareto(
     mode: Literal["new_build", "retrofit"] = "new_build",
     plot_facing: Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"] | None = None,
     current_wwr: float | None = None,
+    cop_cool: float | None = Query(None, gt=0),
 ):
     if mode == "retrofit" and (plot_facing is None or current_wwr is None):
         invalid("plot_facing", "Retrofit requires facing and window ratio")
@@ -97,16 +99,19 @@ def pareto(
         mode=mode,
         plot_facing=plot_facing,
         current_wwr=current_wwr,
+        cop_cool=cop_cool,
     )
     supported(req)
     cost, energy = "incremental_cost_pkr_ASSUMPTION", "annual_kwh_SIMULATED"
-    points = []
+    points, designs = [], []
     for card in sorted(
         engine.cards(req), key=lambda c: (c[cost], c[energy], c["design_key"])
     ):
+        point = {k: card[k] for k in ("design_key", cost, energy)}
+        designs.append(point)
         if not points or card[energy] < points[-1][energy]:
-            points.append({k: card[k] for k in ("design_key", cost, energy)})
-    return dict(api_version=app.version, points=points)
+            points.append(point)
+    return dict(api_version=app.version, points=points, designs=designs)
 
 
 @routes.get("/geometry/{design_key}")

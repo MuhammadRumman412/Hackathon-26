@@ -1,4 +1,14 @@
-import type { ChatRequest, ChatResponse, Meta, ParetoResponse, RecommendRequest, RecommendResponse } from "./types";
+import type {
+  ChatRequest,
+  ChatResponse,
+  CompareCitiesResponse,
+  Meta,
+  ParetoResponse,
+  RecommendRequest,
+  RecommendResponse,
+  RevisionRequest,
+  RevisionResponse,
+} from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "/api").replace(/\/$/, "");
 
@@ -31,8 +41,9 @@ async function errorMessage(res: Response): Promise<string> {
     try {
       const body = (await res.json()) as { detail?: { msg?: string }[] | string };
       if (typeof body.detail === "string") return body.detail;
-      const first = body.detail?.[0]?.msg;
-      if (first) return `The plan details weren't accepted: ${first}`;
+      // Pydantic prefixes model checks with "Value error, ".
+      const first = body.detail?.[0]?.msg?.replace(/^Value error, /, "");
+      if (first) return first.endsWith(".") ? first : `${first}.`;
     } catch {
       // Fall through to the generic message.
     }
@@ -44,15 +55,37 @@ async function errorMessage(res: Response): Promise<string> {
   return `The planning service returned an error (${res.status}).`;
 }
 
+const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
+
+/** Query string from the defined entries only. */
+function query(params: Record<string, string | number | null | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined) q.set(key, String(value));
+  }
+  return q.toString();
+}
+
 export const getMeta = () => request<Meta>("/meta");
 
-export const recommend = (body: RecommendRequest) =>
-  request<RecommendResponse>("/recommend", { method: "POST", body: JSON.stringify(body) });
+export const recommend = (body: RecommendRequest) => post<RecommendResponse>("/recommend", body);
 
-export const pareto = (station: string, behaviour: string, mode: string) =>
-  request<ParetoResponse>(`/pareto?${new URLSearchParams({ station, behaviour, mode })}`);
+/** The same plan in every city (new builds only). */
+export const compareCities = (body: Omit<RecommendRequest, "station" | "mode" | "current_wwr">) =>
+  post<CompareCitiesResponse>("/compare-cities", body);
 
-export const geometry = (designKey: string) => request<unknown>(`/geometry/${encodeURIComponent(designKey)}`);
+export const previewRevision = (body: RevisionRequest) => post<RevisionResponse>("/revisions/preview", body);
 
-export const chat = (body: ChatRequest) =>
-  request<ChatResponse>("/agent/chat", { method: "POST", body: JSON.stringify(body) });
+export const pareto = (r: RecommendRequest) =>
+  request<ParetoResponse>(
+    `/pareto?${query({
+      station: r.station,
+      behaviour: r.behaviour,
+      mode: r.mode,
+      plot_facing: r.plot_facing,
+      current_wwr: r.current_wwr,
+      cop_cool: r.cop_cool,
+    })}`,
+  );
+
+export const chat = (body: ChatRequest) => post<ChatResponse>("/agent/chat", body);

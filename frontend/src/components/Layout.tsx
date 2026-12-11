@@ -2,59 +2,70 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import { Disclaimer } from "./Disclaimer";
 import { Topography } from "./Topography";
 
-const NAV = [
-  { to: "/plan", label: "Plan upgrades" },
-  { to: "/chat", label: "Ask in Urdu or English" },
-  { to: "/about-the-science", label: "How we calculate" },
-];
-
 export function Layout() {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
       <Topography />
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-paper focus:px-3 focus:py-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:bg-paper focus:px-3 focus:py-2"
       >
         Skip to content
       </a>
-      <header className="relative z-10 border-b border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-8 gap-y-2 px-5 py-4">
-          <Link to="/" className="text-xl font-extrabold [font-variation-settings:'wdth'_125]">
-            Climate Plot
+      <header className="relative z-10 border-b border-line/80 bg-plaster/70 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-5 py-3">
+          <Link to="/" className="flex items-center gap-2.5" aria-label="Climate Plot home">
+            <Mark />
+            <span className="text-xl font-extrabold [font-variation-settings:'wdth'_125]">Climate Plot</span>
           </Link>
-          <nav aria-label="Main">
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
-              {NAV.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    className={({ isActive }) =>
-                      isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+          <nav aria-label="Main" className="flex items-center gap-5 text-sm font-medium">
+            <NavLink
+              to="/about-the-science"
+              className={({ isActive }) =>
+                `hidden sm:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
+              }
+            >
+              How we calculate
+            </NavLink>
+            <NavLink
+              to="/plan"
+              className={({ isActive }) =>
+                `rounded-md px-3.5 py-2 font-semibold ${isActive ? "bg-ink text-paper" : "bg-shade text-paper hover:bg-ink"}`
+              }
+            >
+              Plan my upgrades
+            </NavLink>
           </nav>
         </div>
       </header>
       <main id="main" className="relative z-10 flex-1">
         <Outlet />
       </main>
-      <footer className="relative z-10 border-t border-line">
-        <div className="mx-auto max-w-6xl space-y-2 px-5 py-6">
-          <Disclaimer />
-          <p className="text-sm text-ink-soft">
-            Built for GDG BuilderSpace 2026 on Google Cloud, Firebase and Gemini.{" "}
-            <Link to="/about-the-science" className="underline underline-offset-2">
-              How we calculate this
-            </Link>
-          </p>
+      <footer className="relative z-10 border-t border-line bg-paper/80">
+        <div className="mx-auto grid max-w-6xl gap-4 px-5 py-8 md:grid-cols-[1fr_auto] md:items-end">
+          <div className="space-y-2">
+            <Disclaimer />
+            <p className="text-sm text-ink-soft">
+              Built at GDG BuilderSpace 2026. Weather from Google Earth Engine, design search by Google OR-Tools.
+            </p>
+          </div>
+          <Link to="/about-the-science" className="text-sm font-semibold text-shade underline underline-offset-2 sm:hidden">
+            How we calculate
+          </Link>
         </div>
       </footer>
     </div>
+  );
+}
+
+/** Flat roof under a sun: the product in one glyph. */
+function Mark() {
+  return (
+    <svg viewBox="0 0 32 32" className="size-8" aria-hidden="true">
+      <circle cx="23" cy="9" r="5" className="fill-sun" />
+      <rect x="4" y="14" width="20" height="3" className="fill-ink" />
+      <rect x="6" y="17" width="16" height="11" className="fill-paper stroke-ink" strokeWidth="2" />
+      <rect x="10" y="20" width="8" height="3" className="fill-shade" />
+    </svg>
   );
 }

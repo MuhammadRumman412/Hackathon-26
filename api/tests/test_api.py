@@ -138,3 +138,15 @@ def test_fixture_and_pareto():
             first["incremental_cost_pkr_ASSUMPTION"]
             < second["incremental_cost_pkr_ASSUMPTION"]
         )
+
+
+def test_pareto_lists_every_design_with_requested_cop():
+    base = client.get("/api/pareto?station=LHR&behaviour=B1").json()
+    assert len(base["designs"]) == 96
+    assert all(p in base["designs"] for p in base["points"])
+    efficient = client.get("/api/pareto?station=LHR&behaviour=B1&cop_cool=6").json()
+    assert (
+        efficient["points"][-1]["annual_kwh_SIMULATED"]
+        < base["points"][-1]["annual_kwh_SIMULATED"]
+    )
+    assert client.get("/api/pareto?station=LHR&behaviour=B1&cop_cool=0").status_code == 422

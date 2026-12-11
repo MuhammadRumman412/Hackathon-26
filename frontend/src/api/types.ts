@@ -1,10 +1,11 @@
-// Types for contracts/API_V2.md. Keep in step with that file: only add fields.
+// Types for contracts/API_V2.md and the API in api/main.py. Only add fields, never rename or remove.
 
 export type StationKey = "ISB" | "LHR" | "KHI";
 export type BehaviourKey = "B0" | "B1" | "B2" | "B3";
 export type Mode = "new_build" | "retrofit";
 export type Facing = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 export type Confidence = "high" | "medium" | "lower";
+export type WindowRatio = 0.15 | 0.25 | 0.4;
 
 export interface Meta {
   api_version: string;
@@ -13,12 +14,15 @@ export interface Meta {
   options: { key: string; group: string; name: string; name_ur: string | null }[];
   defaults: {
     tariff_pkr_per_kwh_ASSUMPTION: number;
-    buyback_pkr_per_kwh_ASSUMPTION: number;
+    buyback_pkr_per_kwh_ASSUMPTION: number | null;
     cop_cool_ASSUMPTION: number;
     tariff_escalation_pct_ASSUMPTION: number;
     discount_rate_pct_ASSUMPTION: number;
   };
   price_provenance: Record<string, string>;
+  floor_area_m2?: number;
+  rates_pkr_per_m2_ASSUMPTION?: Record<string, number>;
+  weather?: { source: string; period: string };
   disclaimer: string;
 }
 
@@ -26,19 +30,28 @@ export interface RecommendRequest {
   station: StationKey;
   behaviour: BehaviourKey;
   budget_pkr: number;
-  mode: Mode;
-  plot_facing: Facing | null;
-  current_wwr: number | null;
-  include_ac_choice: boolean;
-  include_pv: boolean;
-  tariff_pkr_per_kwh: number | null;
-  buyback_pkr_per_kwh: number | null;
-  cop_cool: number | null;
+  mode?: Mode;
+  plot_facing?: Facing | null;
+  current_wwr?: number | null;
+  include_ac_choice?: boolean;
+  include_pv?: boolean;
+  tariff_pkr_per_kwh?: number | null;
+  buyback_pkr_per_kwh?: number | null;
+  cop_cool?: number | null;
   tariff_escalation_pct?: number | null;
   discount_rate_pct?: number | null;
   method?: "cpsat" | "exhaustive" | "greedy" | "rules";
   objective?: "annual_net_cost" | "grid_kwh";
 }
+
+/** The request as the server echoes it back, with its defaults filled in. */
+export type ResolvedInputs = Required<Omit<RecommendRequest, "plot_facing" | "current_wwr" | "buyback_pkr_per_kwh">> & {
+  plot_facing: Facing | null;
+  current_wwr: number | null;
+  buyback_pkr_per_kwh: number | null;
+  tariff_pkr_per_kwh: number;
+  cop_cool: number;
+};
 
 export interface SavingRange {
   p10: number;
@@ -46,19 +59,22 @@ export interface SavingRange {
   p90: number;
 }
 
+export interface DesignOptions {
+  orientation: Facing;
+  wwr: number;
+  overhang: string;
+  wall: string;
+  roof: string;
+  glazing: string;
+}
+
 export interface DesignCard {
   design_key: string;
   mode: Mode;
-  options: {
-    orientation: Facing;
-    wwr: number;
-    overhang: string;
-    wall: string;
-    roof: string;
-    glazing: string;
-  };
+  options: DesignOptions;
   option_names: string[];
   annual_kwh_SIMULATED: number;
+  annual_bill_pkr_ASSUMPTION: number;
   saving_pct_SIMULATED: number;
   saving_range_pct_SIMULATED: SavingRange | null;
   confidence: Confidence;
@@ -83,22 +99,57 @@ export interface DesignCard {
     export_kwh_SIMULATED: number;
     note: string;
   } | null;
+  reference: Reference;
+}
+
+export interface Reference {
+  design_key: string;
+  annual_kwh_SIMULATED: number;
 }
 
 export interface RecommendResponse {
   api_version: string;
-  inputs: RecommendRequest;
+  inputs: ResolvedInputs;
   recommended: DesignCard;
   alternatives: DesignCard[];
-  reference: { design_key: string; annual_kwh_SIMULATED: number };
+  reference: Reference;
   conventional_rules_result: DesignCard | null;
   next_100k: { adds: string[]; extra_saving_pct_SIMULATED: number; extra_cost_pkr_ASSUMPTION: number } | null;
   disclaimer: string;
 }
 
+export interface CompareCitiesResponse {
+  api_version: string;
+  plans: RecommendResponse[];
+  ranked_by: string;
+}
+
+export interface RevisionRequest extends RecommendRequest {
+  accepted_design_key: string;
+  requested_wwr: WindowRatio;
+  max_bill_increase_pkr?: number | null;
+  max_bill_increase_pct?: number | null;
+}
+
+export interface RevisionResponse {
+  accepted: DesignCard;
+  proposed: DesignCard;
+  bill_delta_pkr_ASSUMPTION: number;
+  bill_delta_pct_ASSUMPTION: number | null;
+}
+
+export interface ParetoPoint {
+  design_key: string;
+  incremental_cost_pkr_ASSUMPTION: number;
+  annual_kwh_SIMULATED: number;
+}
+
 export interface ParetoResponse {
   api_version: string;
-  points: { design_key: string; incremental_cost_pkr_ASSUMPTION: number; annual_kwh_SIMULATED: number }[];
+  /** The cheapest design for each step down in energy use. */
+  points: ParetoPoint[];
+  /** Every design in the catalogue for these inputs. */
+  designs?: ParetoPoint[];
 }
 
 export type NeedField = "station" | "behaviour" | "budget_pkr" | "plot_facing" | "current_wwr";

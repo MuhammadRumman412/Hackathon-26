@@ -1,14 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { recommend } from "../api/client";
-import type { DesignCard, RecommendResponse } from "../api/types";
+import { compareCities, pareto, previewRevision, recommend } from "../api/client";
+import type { DesignCard, RecommendRequest, RecommendResponse, RevisionResponse, WindowRatio } from "../api/types";
+import { CityBars } from "../components/CityBars";
+import { DesignChart } from "../components/DesignChart";
 import { Disclaimer } from "../components/Disclaimer";
+import { House3D } from "../components/house3d/House3DLazy";
 import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
+import { designChanges, designSummary, hasOverhang, isInsulated } from "../lib/design";
 import { formatKwh, formatPct, formatPkr, formatYears } from "../lib/format";
 import { readPlan, toRequest, writePlan } from "../lib/plan";
-import { behaviourTitle, cityName, facingName } from "../lib/vocab";
+import { behaviourTitle, cityName, facingName, station, WINDOW_SIZES, windowSize } from "../lib/vocab";
+
+// Extra monthly bill a family may accept for the windows they want.
+const TOLERANCES = [0, 500, 1_000, 2_500, 5_000, 10_000];
 
 export function Results() {
   const [params] = useSearchParams();
@@ -33,148 +40,213 @@ export function Results() {
     );
   }
 
-  const editLink = `/plan?${writePlan(plan)}&step=4`;
   return (
     <Page>
-      <p className="text-ink-soft">
-        {cityName(request.station)}, {request.mode === "retrofit" ? "upgrading a current house" : "building new"},{" "}
-        {request.plot_facing ? `facing ${facingName(request.plot_facing).toLowerCase()}` : "direction left to Climate Plot"}, AC{" "}
-        {behaviourTitle(request.behaviour).toLowerCase()}, budget {formatPkr(request.budget_pkr)}.{" "}
-        <Link to={editLink} className="font-semibold text-shade underline underline-offset-2">
-          Change
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Chip>{cityName(request.station)}</Chip>
+        <Chip>{request.mode === "retrofit" ? "Upgrading a current house" : "Building new"}</Chip>
+        <Chip>{request.plot_facing ? `Faces ${facingName(request.plot_facing).toLowerCase()}` : "Direction: best for you"}</Chip>
+        <Chip>AC {behaviourTitle(request.behaviour).toLowerCase()}</Chip>
+        <Chip>Budget {formatPkr(request.budget_pkr)}</Chip>
+        <Link to={`/plan?${writePlan(plan)}&step=4`} className="ml-1 font-semibold text-shade underline underline-offset-2">
+          Change answers
         </Link>
-      </p>
+      </div>
 
       {result.isPending && (
         <div className="mt-8 space-y-4" aria-busy="true" aria-label="Working out your plan">
-          <div className="h-10 w-2/3 animate-pulse rounded bg-line" />
-          <div className="h-40 animate-pulse rounded bg-line" />
+          <div className="h-56 animate-pulse rounded-xl bg-ink/15" />
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="h-72 animate-pulse rounded-xl bg-line/70" />
+            <div className="h-72 animate-pulse rounded-xl bg-line/70" />
+          </div>
         </div>
       )}
 
       {result.isError && (
-        <div role="alert" className="mt-8 rounded-md border border-alert bg-paper p-5">
+        <div role="alert" className="mt-8 rounded-lg border border-alert bg-paper p-6">
           <h1 className="text-xl font-bold text-alert">Couldn't work out the plan</h1>
           <p className="mt-2">{result.error.message}</p>
-          <button
-            type="button"
-            onClick={() => result.refetch()}
-            className="mt-4 rounded-md bg-shade px-4 py-2 font-semibold text-paper"
-          >
-            Try again
-          </button>
+          <div className="mt-4 flex flex-wrap gap-4">
+            <button type="button" onClick={() => result.refetch()} className="rounded-md bg-shade px-4 py-2 font-semibold text-paper">
+              Try again
+            </button>
+            <Link to={`/plan?${writePlan(plan)}&step=3`} className="px-1 py-2 font-semibold text-shade underline underline-offset-2">
+              Change answers
+            </Link>
+          </div>
         </div>
       )}
 
-      {result.data && <ResultBody data={result.data} />}
+      {result.data && <ResultBody data={result.data} request={request} />}
     </Page>
   );
 }
 
-function Page({ children }: { children: ReactNode }) {
-  return <div className="mx-auto max-w-5xl px-5 py-10">{children}</div>;
-}
-
-function ResultBody({ data }: { data: RecommendResponse }) {
+function ResultBody({ data, request }: { data: RecommendResponse; request: RecommendRequest }) {
+  const [params, setParams] = useSearchParams();
   const best = data.recommended;
+  const tariff = data.inputs.tariff_pkr_per_kwh;
+  const isNew = data.inputs.mode === "new_build";
+
+  // A design change the family asked for lives in the URL, like the rest of the plan.
+  const editWwr = WINDOW_SIZES.find((w) => String(w.wwr) === params.get("edit_wwr"))?.wwr ?? null;
+  const editTol = Number(params.get("edit_tol") ?? NaN);
+  const editing = isNew && editWwr !== null && Number.isFinite(editTol) && editTol >= 0;
+  const revision = useQuery({
+    queryKey: ["revision", request, best.design_key, editWwr, editTol],
+    queryFn: () =>
+      previewRevision({
+        ...request,
+        accepted_design_key: best.design_key,
+        requested_wwr: editWwr as WindowRatio,
+        max_bill_increase_pkr: editTol * 12,
+      }),
+    enabled: editing,
+    retry: false,
+  });
+  const setEdit = (wwr: number | null, tol?: number) => {
+    const next = new URLSearchParams(params);
+    if (wwr === null) {
+      next.delete("edit_wwr");
+      next.delete("edit_tol");
+    } else {
+      next.set("edit_wwr", String(wwr));
+      next.set("edit_tol", String(tol ?? 0));
+    }
+    setParams(next, { replace: true });
+  };
+
+  const shown = editing && revision.data ? revision.data.proposed : best;
+  const chart = useQuery({ queryKey: ["pareto", request], queryFn: () => pareto(request), retry: 1 });
+  const cities = useQuery({
+    queryKey: ["compare", request],
+    queryFn: () =>
+      compareCities({
+        behaviour: request.behaviour,
+        budget_pkr: request.budget_pkr,
+        plot_facing: request.plot_facing,
+        tariff_pkr_per_kwh: request.tariff_pkr_per_kwh,
+        cop_cool: request.cop_cool,
+      }),
+    enabled: isNew,
+    retry: 1,
+  });
+
   return (
-    <div className="mt-8 space-y-12">
-      <section aria-labelledby="best-title" className="rounded-lg border border-line bg-paper p-6">
-        <h1 id="best-title" className="text-3xl font-bold">
-          Best use of your budget
-        </h1>
-        <Upgrades card={best} />
-        <div className="mt-8 grid gap-8 md:grid-cols-[2fr_1fr]">
-          <div>
-            <p className="flex items-center gap-2 font-semibold">
-              Simulated saving for a reference house <Label kind="SIMULATED" />
-            </p>
-            {best.saving_range_pct_SIMULATED ? (
-              <div className="mt-3">
-                <RangeBar range={best.saving_range_pct_SIMULATED} />
-              </div>
-            ) : (
-              <p className="mt-2 text-3xl font-extrabold text-shade">{formatPct(best.saving_pct_SIMULATED)}</p>
-            )}
-            <p className="mt-3 text-sm text-ink-soft">
-              Confidence: <span className="font-semibold text-ink">{best.confidence}</span>
-              {best.confidence === "lower" && " (cooling only bedrooms is the hardest pattern to simulate)"}
-            </p>
-            {best.saving_pct_eplus_BENCHMARK !== null && (
-              <p className="mt-2 flex items-center gap-2 text-sm">
-                EnergyPlus cross-check: {formatPct(best.saving_pct_eplus_BENCHMARK)} <Label kind="BENCHMARK" />
-              </p>
-            )}
-          </div>
-          <dl className="space-y-4">
-            <Stat label="Upgrade cost" value={formatPkr(best.incremental_cost_pkr_ASSUMPTION)} kind="ASSUMPTION" />
-            <Stat
-              label="Pays back in"
-              value={best.payback_years_ASSUMPTION === null ? "Doesn't pay back" : formatYears(best.payback_years_ASSUMPTION)}
-              kind="ASSUMPTION"
-            />
-            {best.npv_10y_pkr_ASSUMPTION !== null && (
-              <Stat label="10-year value" value={formatPkr(best.npv_10y_pkr_ASSUMPTION)} kind="ASSUMPTION" />
-            )}
-          </dl>
-        </div>
-      </section>
+    <div className="reveal mt-6 space-y-14">
+      <BillHero card={shown} tariff={tariff} revision={editing ? revision.data : undefined} onReset={() => setEdit(null)} />
 
-      <section aria-labelledby="compare-title">
-        <h2 id="compare-title" className="text-2xl font-bold">
-          Compared with
-        </h2>
-        <div className="mt-5 grid gap-4 md:grid-cols-3">
-          <Compare title="A typical house" kwh={data.reference.annual_kwh_SIMULATED} />
-          {data.conventional_rules_result && (
-            <Compare
-              title="The usual advice"
-              kwh={data.conventional_rules_result.annual_kwh_SIMULATED}
-              versus={data.reference.annual_kwh_SIMULATED}
-            />
+      <section aria-labelledby="build-title" className="grid gap-8 lg:grid-cols-[1.15fr_1fr]">
+        <div>
+          <House3D
+            options={shown.options}
+            lat={station(request.station).lat}
+            className="aspect-[4/3] w-full"
+            description={`3D model of the recommended house: ${designSummary(shown.options)}.`}
+          />
+        </div>
+        <div>
+          <h2 id="build-title" className="text-3xl font-bold">
+            What to build
+          </h2>
+          <BuildList card={shown} />
+          {shown.option_names.length === 0 && (
+            <p className="mt-4 text-ink-soft">
+              Nothing to buy: within this budget the house as planned is already the best choice.
+            </p>
           )}
-          <Compare title="Your plan" kwh={best.annual_kwh_SIMULATED} versus={data.reference.annual_kwh_SIMULATED} highlight />
         </div>
       </section>
 
-      {data.next_100k && (
-        <section aria-labelledby="next-title">
+      {isNew && <ChangeDesign card={best} editing={editing} editWwr={editWwr} editTol={editTol} revision={revision} onChange={setEdit} />}
+
+      {!editing && data.next_100k && (
+        <section aria-labelledby="next-title" className="rounded-xl border-2 border-sun bg-sun-soft/60 p-6">
           <h2 id="next-title" className="text-2xl font-bold">
             What your next Rs 1 lakh buys
           </h2>
-          <p className="mt-3">
-            Adding <span className="font-semibold">{data.next_100k.adds.join(", ")}</span> for{" "}
-            {formatPkr(data.next_100k.extra_cost_pkr_ASSUMPTION)} more <Label kind="ASSUMPTION" /> raises the simulated
-            saving by {formatPct(data.next_100k.extra_saving_pct_SIMULATED)} <Label kind="SIMULATED" />
+          <p className="mt-2 text-lg">
+            Adding <span className="font-semibold">{data.next_100k.adds.join(" and ").toLowerCase()}</span> for{" "}
+            {formatPkr(data.next_100k.extra_cost_pkr_ASSUMPTION)} more <Label kind="ASSUMPTION" /> cuts another{" "}
+            {formatPct(data.next_100k.extra_saving_pct_SIMULATED)} of the typical house's electricity <Label kind="SIMULATED" />
           </p>
+        </section>
+      )}
+
+      <section aria-labelledby="chart-title">
+        <div className="grid gap-3 md:grid-cols-[1fr_1fr] md:items-end">
+          <h2 id="chart-title" className="text-3xl font-bold">
+            {chart.data?.designs ? `All ${chart.data.designs.length} designs we simulated` : "Every design we simulated"}
+          </h2>
+          <p className="text-ink-soft">
+            Each dot is one house for your city and AC use; houses that differ only in direction sit on almost the
+            same spot. The blue line is the lowest bill each amount of money can buy.{" "}
+            <Label kind="SIMULATED" /> <Label kind="ASSUMPTION" />
+          </p>
+        </div>
+        <div className="mt-6 rounded-xl border border-line bg-paper p-4 sm:p-6">
+          {chart.data?.designs ? (
+            <DesignChart
+              designs={chart.data.designs}
+              frontier={chart.data.points}
+              tariff={tariff}
+              budget={request.budget_pkr}
+              chosenKey={shown.design_key}
+              typicalKwh={shown.reference.annual_kwh_SIMULATED}
+            />
+          ) : chart.isError ? (
+            <p className="text-alert">{chart.error.message}</p>
+          ) : (
+            <div className="aspect-[720/380] animate-pulse rounded bg-line/60" />
+          )}
+        </div>
+      </section>
+
+      {isNew && (
+        <section aria-labelledby="cities-title">
+          <h2 id="cities-title" className="text-3xl font-bold">
+            The same budget in other cities
+          </h2>
+          <p className="mt-2 text-ink-soft">Same house, same AC use, each city's own weather.</p>
+          <div className="mt-6">
+            {cities.data ? (
+              <CityBars plans={cities.data.plans} current={request.station} />
+            ) : cities.isError ? (
+              <p className="text-alert">{cities.error.message}</p>
+            ) : (
+              <div className="h-48 animate-pulse rounded bg-line/60" />
+            )}
+          </div>
         </section>
       )}
 
       {data.alternatives.length > 0 && (
         <section aria-labelledby="alt-title">
-          <h2 id="alt-title" className="text-2xl font-bold">
-            Other good options
+          <h2 id="alt-title" className="text-3xl font-bold">
+            Other designs within budget
           </h2>
-          <ul className="mt-5 grid gap-4 md:grid-cols-2">
+          <ul className="mt-6 grid gap-4 md:grid-cols-3">
             {data.alternatives.map((alt) => (
-              <li key={alt.design_key} className="rounded-md border border-line bg-paper p-4">
-                <Upgrades card={alt} />
-                <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+              <li key={alt.design_key} className="rounded-lg border border-line bg-paper p-5">
+                <p className="font-semibold">{designSummary(alt.options)}</p>
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <dt className="flex items-center gap-2 text-ink-soft">
+                    <dt className="flex items-center gap-1.5 text-ink-soft">
+                      Bill <Label kind="ASSUMPTION" />
+                    </dt>
+                    <dd className="tabular mt-0.5 font-semibold">{formatPkr(alt.annual_bill_pkr_ASSUMPTION / 12)} a month</dd>
+                  </div>
+                  <div>
+                    <dt className="flex items-center gap-1.5 text-ink-soft">
                       Cost <Label kind="ASSUMPTION" />
                     </dt>
-                    <dd className="font-semibold">{formatPkr(alt.incremental_cost_pkr_ASSUMPTION)}</dd>
-                  </div>
-                  <div>
-                    <dt className="flex items-center gap-2 text-ink-soft">
-                      Typical saving <Label kind="SIMULATED" />
-                    </dt>
-                    <dd className="font-semibold">
-                      {formatPct(alt.saving_range_pct_SIMULATED?.p50 ?? alt.saving_pct_SIMULATED)}
-                    </dd>
+                    <dd className="tabular mt-0.5 font-semibold">{formatPkr(alt.incremental_cost_pkr_ASSUMPTION)}</dd>
                   </div>
                 </dl>
+                {alt.annual_bill_pkr_ASSUMPTION === best.annual_bill_pkr_ASSUMPTION && (
+                  <p className="mt-3 text-sm text-shade">Same bill as the best plan: just a different direction.</p>
+                )}
               </li>
             ))}
           </ul>
@@ -191,45 +263,230 @@ function ResultBody({ data }: { data: RecommendResponse }) {
   );
 }
 
-function Upgrades({ card }: { card: DesignCard }) {
-  const items = card.spend_breakdown ?? card.option_names.map((item) => ({ item, cost_pkr_ASSUMPTION: null }));
-  if (items.length === 0) return <p className="mt-4 text-ink-soft">No upgrades: the house as it is.</p>;
+function BillHero(props: { card: DesignCard; tariff: number; revision?: RevisionResponse; onReset: () => void }) {
+  const { card, tariff, revision } = props;
+  const typical = (card.reference.annual_kwh_SIMULATED * tariff) / 12;
+  const planned = card.annual_bill_pkr_ASSUMPTION / 12;
+  const saved = typical - planned;
   return (
-    <ul className="mt-4 flex flex-wrap gap-2">
-      {items.map((i) => (
-        <li key={i.item} className="rounded-full border border-shade bg-shade-soft px-3 py-1 text-sm">
-          {i.item}
-          {i.cost_pkr_ASSUMPTION !== null && <span className="text-ink-soft">, {formatPkr(i.cost_pkr_ASSUMPTION)}</span>}
-        </li>
-      ))}
-    </ul>
+    <section aria-labelledby="hero-title" className="overflow-hidden rounded-2xl bg-ink text-paper">
+      {revision && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-sun px-6 py-3 text-ink">
+          <p className="font-semibold">
+            Your edited design: {designChanges(revision.accepted.options, revision.proposed.options).join(", ").toLowerCase() || "no change"}.{" "}
+            {revision.bill_delta_pkr_ASSUMPTION > 0
+              ? `${formatPkr(revision.bill_delta_pkr_ASSUMPTION / 12)} a month more than the best plan.`
+              : "Same bill as the best plan."}
+          </p>
+          <button type="button" onClick={props.onReset} className="font-semibold underline underline-offset-2">
+            Back to the best plan
+          </button>
+        </div>
+      )}
+      <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr]">
+        <div>
+          <h1 id="hero-title" className="text-lg font-semibold text-paper/80">
+            {revision ? "Your design's electricity bill" : "Your electricity bill with the best plan"}
+          </h1>
+          <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-4">
+            <div>
+              <p className="text-sm text-paper/70">Typical house</p>
+              <p className="figure mt-1 text-3xl text-paper/60 line-through decoration-2">{formatPkr(typical)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-paper/70">With this plan</p>
+              <p className="figure mt-1 text-6xl text-sun sm:text-7xl">{formatPkr(planned)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-paper/80">a month, on average across the year</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <p className="text-lg">
+              Saves <span className="font-bold">{formatPkr(saved)}</span> a month and{" "}
+              <span className="font-bold">{formatPct(card.saving_pct_SIMULATED)}</span> of the electricity
+            </p>
+            <span className="flex gap-1.5">
+              <Label kind="SIMULATED" />
+              <Label kind="ASSUMPTION" />
+            </span>
+          </div>
+          {card.saving_range_pct_SIMULATED && (
+            <div className="mt-6 max-w-md rounded-md bg-paper p-4 text-ink">
+              <RangeBar range={card.saving_range_pct_SIMULATED} />
+            </div>
+          )}
+        </div>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-6 self-end border-t border-paper/20 pt-6 lg:grid-cols-1 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <HeroStat label="Upgrade cost" value={formatPkr(card.incremental_cost_pkr_ASSUMPTION)} />
+          <HeroStat
+            label="Pays back in"
+            value={
+              card.payback_years_ASSUMPTION === null
+                ? "Doesn't pay back"
+                : card.payback_years_ASSUMPTION < 1
+                  ? `${Math.max(1, Math.round(card.payback_years_ASSUMPTION * 12))} months`
+                  : formatYears(card.payback_years_ASSUMPTION)
+            }
+          />
+          {card.npv_10y_pkr_ASSUMPTION !== null && (
+            <HeroStat label="Worth over 10 years" value={formatPkr(card.npv_10y_pkr_ASSUMPTION)} />
+          )}
+          <HeroStat label="Electricity a year" value={formatKwh(card.annual_kwh_SIMULATED)} simulated />
+        </dl>
+      </div>
+    </section>
   );
 }
 
-function Stat({ label, value, kind }: { label: string; value: string; kind: "ASSUMPTION" | "SIMULATED" }) {
+function HeroStat({ label, value, simulated }: { label: string; value: string; simulated?: boolean }) {
   return (
     <div>
-      <dt className="flex items-center gap-2 text-sm text-ink-soft">
-        {label} <Label kind={kind} />
+      <dt className="flex items-center gap-2 text-sm text-paper/70">
+        {label} <Label kind={simulated ? "SIMULATED" : "ASSUMPTION"} />
       </dt>
-      <dd className="text-2xl font-bold">{value}</dd>
+      <dd className="figure mt-1.5 text-2xl">{value}</dd>
     </div>
   );
 }
 
-function Compare({ title, kwh, versus, highlight }: { title: string; kwh: number; versus?: number; highlight?: boolean }) {
-  const diff = versus === undefined ? null : kwh - versus;
+function BuildList({ card }: { card: DesignCard }) {
+  const o = card.options;
+  const cost = (item: string) => card.spend_breakdown?.find((s) => s.item === item)?.cost_pkr_ASSUMPTION ?? null;
+  const isNew = card.mode === "new_build";
+  const size = windowSize(o.wwr);
+  const rows: { title: string; detail: string; cost: number | null; kept?: boolean }[] = [
+    {
+      title: isNew ? `Face the front ${facingName(o.orientation).toLowerCase()}` : `Front faces ${facingName(o.orientation).toLowerCase()}`,
+      detail: isNew ? "Set when you place the house on the plot." : "Kept as it is.",
+      cost: null,
+      kept: !isNew,
+    },
+    {
+      title: size ? `${size.name}, ${size.share}` : `${Math.round(o.wwr * 100)}% windows`,
+      detail: isNew ? "The same on every side of the house, single clear glass." : "Kept as they are.",
+      cost: cost("Additional glazing"),
+      kept: !isNew,
+    },
+    {
+      title: isInsulated(o) ? "50 mm insulation on the roof and walls" : "No insulation",
+      detail: isInsulated(o) ? "Keeps the day's heat out of the rooms." : "Not worth it within this budget.",
+      cost: cost("50 mm insulation"),
+    },
+    {
+      title: hasOverhang(o) ? "0.75 m shading over every window" : "No window shading",
+      detail: hasOverhang(o) ? "A concrete or metal ledge that blocks the high summer sun." : "Not worth it within this budget.",
+      cost: cost("Overhang"),
+    },
+  ];
   return (
-    <div className={`rounded-md border p-4 ${highlight ? "border-shade bg-shade-soft" : "border-line bg-paper"}`}>
-      <p className="font-semibold">{title}</p>
-      <p className="mt-2 flex items-center gap-2 text-xl font-bold">
-        {formatKwh(kwh)} <Label kind="SIMULATED" />
+    <div className="mt-5">
+      <ul className="divide-y divide-line border-y border-line">
+        {rows.map((r) => (
+          <li key={r.title} className="flex items-start justify-between gap-4 py-4">
+            <div>
+              <p className={`font-semibold ${r.title.startsWith("No ") ? "text-ink-soft" : ""}`}>{r.title}</p>
+              <p className="text-sm text-ink-soft">{r.detail}</p>
+            </div>
+            <p className="tabular shrink-0 text-right font-semibold">
+              {r.cost !== null ? formatPkr(r.cost) : r.kept ? "" : "Rs 0"}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 flex items-center justify-between gap-4 text-lg">
+        <span className="flex items-center gap-2 font-bold">
+          Total <Label kind="ASSUMPTION" />
+        </span>
+        <span className="figure text-2xl">{formatPkr(card.incremental_cost_pkr_ASSUMPTION)}</span>
       </p>
-      {diff !== null && (
-        <p className="mt-1 text-sm text-ink-soft">
-          {diff <= 0 ? `${formatKwh(-diff)} less` : `${formatKwh(diff)} more`} than a typical house
-        </p>
-      )}
     </div>
   );
+}
+
+function ChangeDesign(props: {
+  card: DesignCard;
+  editing: boolean;
+  editWwr: number | null;
+  editTol: number;
+  revision: { isFetching: boolean; isError: boolean; error: Error | null };
+  onChange: (wwr: number | null, tol?: number) => void;
+}) {
+  const { card, revision } = props;
+  const [wwr, setWwr] = useState<number>(props.editWwr ?? WINDOW_SIZES.find((w) => w.wwr !== card.options.wwr)!.wwr);
+  const [tol, setTol] = useState<number>(props.editing ? props.editTol : 1_000);
+  return (
+    <section aria-labelledby="change-title" className="rounded-xl border border-line bg-paper p-6 sm:p-8">
+      <h2 id="change-title" className="text-3xl font-bold">
+        Want different windows?
+      </h2>
+      <p className="mt-2 max-w-[62ch] text-ink-soft">
+        Pick the window size you'd like and how much more you'd accept on the bill. Climate Plot finds the best house
+        with those windows inside your budget.
+      </p>
+      <form
+        className="mt-6 grid gap-6 md:grid-cols-[1fr_auto_auto] md:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          props.onChange(wwr, tol);
+        }}
+      >
+        <fieldset>
+          <legend className="text-sm font-semibold">Window size</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {WINDOW_SIZES.map((w) => {
+              const current = w.wwr === card.options.wwr;
+              return (
+                <label
+                  key={w.key}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${current ? "cursor-not-allowed border-dashed border-line text-ink-soft" : "cursor-pointer border-line hover:border-shade has-[:checked]:border-shade has-[:checked]:bg-shade has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-shade"}`}
+                >
+                  <input
+                    type="radio"
+                    name="edit-wwr"
+                    className="sr-only"
+                    disabled={current}
+                    checked={!current && wwr === w.wwr}
+                    onChange={() => setWwr(w.wwr)}
+                  />
+                  {w.name}
+                  {current && " (best plan)"}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <label className="block text-sm font-semibold">
+          Extra bill I'd accept
+          <select
+            value={tol}
+            onChange={(e) => setTol(Number(e.target.value))}
+            className="mt-2 block w-full rounded-md border border-line bg-plaster px-3 py-2 font-normal"
+          >
+            {TOLERANCES.map((t) => (
+              <option key={t} value={t}>
+                {t === 0 ? "Not a rupee more" : `Up to ${formatPkr(t)} a month`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="rounded-md bg-shade px-5 py-2.5 font-semibold text-paper hover:bg-ink">
+          {revision.isFetching ? "Checking…" : "Find this design"}
+        </button>
+      </form>
+      {props.editing && revision.isError && (
+        <p role="alert" className="mt-5 rounded-md border border-alert p-4 text-alert">
+          {revision.error?.message.startsWith("No design")
+            ? `No house with ${windowSize(props.editWwr ?? 0)?.name.toLowerCase()} fits your budget for ${props.editTol === 0 ? "the same bill" : `up to ${formatPkr(props.editTol)} more a month`}. Allow a bigger increase or raise the budget.`
+            : revision.error?.message}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Chip({ children }: { children: ReactNode }) {
+  return <span className="rounded-full border border-line bg-paper px-3 py-1">{children}</span>;
+}
+
+function Page({ children }: { children: ReactNode }) {
+  return <div className="mx-auto max-w-6xl px-5 py-8">{children}</div>;
 }

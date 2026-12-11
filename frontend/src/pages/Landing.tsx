@@ -1,110 +1,142 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { HouseSection } from "../components/HouseSection";
+import { compareCities, getMeta } from "../api/client";
+import { CityBars } from "../components/CityBars";
+import { House3D } from "../components/house3d/House3DLazy";
 import { Label } from "../components/Label";
+import { designSummary } from "../lib/design";
+import { formatPkr } from "../lib/format";
+import { station, weatherLabel } from "../lib/vocab";
 
-const STEPS = [
-  { title: "Your city", detail: "Islamabad, Lahore or Karachi. Each has its own weather." },
-  { title: "New house or upgrade", detail: "Building from scratch, or improving the house you live in." },
-  { title: "Which way the house faces", detail: "Or let Climate Plot pick the best direction for a new build." },
-  { title: "How your family uses the AC", detail: "All day, evenings, only bedrooms at night, or after work." },
-  { title: "What you can spend", detail: "Anything from nothing to Rs 30 lakh." },
-];
-
-const RESULTS = [
-  { text: "The mix of upgrades that cuts the most electricity for your budget", kind: "SIMULATED" },
-  { text: "A saving range (low, typical, high) instead of one promise", kind: "SIMULATED" },
-  { text: "What it costs, when it pays back, and its 10-year value", kind: "ASSUMPTION" },
-  { text: "How many hours the house stays above 35 °C in a 2-6 pm power cut", kind: "SIMULATED" },
-  { text: "How the plan compares with a typical house and with the usual advice", kind: "SIMULATED" },
-] as const;
+const SHOWCASE = { behaviour: "B1", budget_pkr: 500_000 } as const;
+// Shown while the live plan loads: the house before any upgrade.
+const PLAIN_HOUSE = { orientation: "S", wwr: 0.25, overhang: "none", wall: "uninsulated", roof: "uninsulated" } as const;
 
 export function Landing() {
+  const cities = useQuery({ queryKey: ["compare", SHOWCASE], queryFn: () => compareCities(SHOWCASE), retry: 1 });
+  const meta = useQuery({ queryKey: ["meta"], queryFn: getMeta, retry: 1 });
+  const lahore = cities.data?.plans.find((p) => p.inputs.station === "LHR");
+  const weather = meta.data?.weather;
+
   return (
     <>
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-12 md:grid-cols-[1.05fr_1fr] md:pt-20">
+      <section className="mx-auto grid max-w-6xl items-center gap-8 px-5 pb-14 pt-10 md:grid-cols-[1fr_1.1fr] md:pt-16">
         <div className="space-y-6">
           <h1 className="text-5xl font-extrabold leading-[1.02] md:text-6xl">Where should your next rupee go?</h1>
-          <p className="max-w-[52ch] text-lg leading-relaxed text-ink-soft">
-            Tell us your city, your house, how your family uses the AC and what you can spend. Climate Plot works out
-            which upgrades (insulation, better windows, shading, an inverter AC or rooftop solar) cut the most
-            electricity for that budget.
+          <p className="max-w-[50ch] text-lg leading-relaxed text-ink-soft">
+            Climate Plot simulates a house in your city hour by hour, then picks the insulation, window size, shading
+            and direction that cut your electricity bill the most for the money you have.
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link to="/plan" className="rounded-md bg-shade px-5 py-3 font-semibold text-paper hover:bg-ink">
+            <Link to="/plan" className="rounded-md bg-shade px-5 py-3 text-lg font-semibold text-paper hover:bg-ink">
               Plan my upgrades
             </Link>
-            <Link to="/chat" className="font-semibold text-shade underline underline-offset-4">
-              Describe your house in Urdu or English
+            <Link to="/about-the-science" className="font-semibold text-shade underline underline-offset-4">
+              How we calculate
             </Link>
           </div>
+          <p className="text-sm text-ink-soft">Islamabad, Lahore and Karachi. New houses and upgrades. Free, no sign-up.</p>
         </div>
-        <HouseSection />
+        <div>
+          <House3D
+            options={lahore?.recommended.options ?? PLAIN_HOUSE}
+            lat={station("LHR").lat}
+            autoPlay
+            className="aspect-[5/4] w-full"
+            description="A 3D model of a single-storey house with a flat roof. The sun moves across the sky and the shading overhangs keep it off the windows."
+          />
+          <p className="mt-2 text-sm text-ink-soft">
+            {lahore
+              ? `Lahore's best design for ${formatPkr(SHOWCASE.budget_pkr)}: ${designSummary(lahore.recommended.options).toLowerCase()}. Drag to turn it.`
+              : "Drag to turn the house."}
+          </p>
+        </div>
       </section>
 
-      <section className="border-t border-line bg-paper">
-        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-14 md:grid-cols-2">
-          <div>
-            <h2 className="text-2xl font-bold">What we ask</h2>
-            <ol className="mt-6 space-y-5">
-              {STEPS.map((step, i) => (
-                <li key={step.title} className="grid grid-cols-[2rem_1fr] gap-x-3">
-                  <span className="text-2xl font-extrabold leading-none text-shade">{i + 1}</span>
-                  <div>
-                    <p className="font-semibold">{step.title}</p>
-                    <p className="text-ink-soft">{step.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold">What you get back</h2>
-            <ul className="mt-6 space-y-4">
-              {RESULTS.map((r) => (
-                <li key={r.text} className="flex items-start justify-between gap-4 border-b border-line pb-4">
-                  <span>{r.text}</span>
-                  <Label kind={r.kind} />
-                </li>
-              ))}
-            </ul>
-            <p className="mt-6 text-ink-soft">
-              Plus a 3D model of the house with a moving sun, so you can see which windows the shading protects.
+      <section className="border-y border-line bg-paper/90">
+        <div className="mx-auto max-w-6xl px-5 py-14">
+          <div className="grid gap-4 md:grid-cols-[1fr_1fr] md:items-end">
+            <h2 className="text-3xl font-bold">What Rs 5 lakh does in each city</h2>
+            <p className="text-ink-soft">
+              A new 120 m² house cooled in the evenings and at night, run through the model just now.
+              {weather && ` Weather: ${weatherLabel(weather)}.`}
             </p>
           </div>
+          <div className="mt-8">
+            {cities.data && <CityBars plans={cities.data.plans} />}
+            {cities.isPending && (
+              <div className="space-y-3" aria-busy="true" aria-label="Loading the city comparison">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-16 animate-pulse rounded bg-line/60" />
+                ))}
+              </div>
+            )}
+            {cities.isError && (
+              <p role="alert" className="rounded-md border border-alert p-4 text-alert">
+                {cities.error.message}
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-14">
-        <h2 className="text-2xl font-bold">Ranges, not promises</h2>
-        <dl className="mt-6 grid gap-8 md:grid-cols-3">
-          <div className="space-y-2">
-            <dt>
-              <Label kind="SIMULATED" />
-            </dt>
-            <dd className="text-ink-soft">
-              Worked out with an energy model of a reference house in your city, not read from your bill. Your
-              house will differ, so we show a range.
-            </dd>
-          </div>
-          <div className="space-y-2">
-            <dt>
-              <Label kind="ASSUMPTION" />
-            </dt>
-            <dd className="text-ink-soft">
-              Prices and tariffs we assumed. They stay marked until a supplier quote confirms them.
-            </dd>
-          </div>
-          <div className="space-y-2">
-            <dt>
-              <Label kind="BENCHMARK" />
-            </dt>
-            <dd className="text-ink-soft">
-              A detailed EnergyPlus simulation we used to check the fast model. It is a cross-check, not proof
-              against real bills.
-            </dd>
-          </div>
-        </dl>
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <h2 className="text-3xl font-bold">How a plan is made</h2>
+        <ol className="mt-8 grid gap-8 md:grid-cols-3">
+          <Step n={1} title="Real weather">
+            Hourly temperature and sunshine for Islamabad, Lahore and Karachi from Google Earth Engine (ERA5-Land), a
+            full year for each city.
+          </Step>
+          <Step n={2} title="96 houses per city">
+            An hourly heat model runs one house in every combination: 8 directions, 3 window sizes, with or without
+            50 mm insulation, with or without 0.75 m overhangs, for each way families use the AC.
+          </Step>
+          <Step n={3} title="The best fit for your money">
+            Google OR-Tools' CP-SAT solver picks the design with the lowest bill that fits your budget, and shows what
+            the next Rs 1 lakh would add.
+          </Step>
+        </ol>
+      </section>
+
+      <section className="border-t border-line bg-paper/90">
+        <div className="mx-auto max-w-6xl px-5 py-14">
+          <h2 className="text-3xl font-bold">Every number says where it came from</h2>
+          <dl className="mt-8 grid gap-8 md:grid-cols-3">
+            <div className="space-y-2">
+              <dt>
+                <Label kind="SIMULATED" />
+              </dt>
+              <dd className="text-ink-soft">
+                Worked out with an energy model of a reference house in your city, not read from your bill.
+              </dd>
+            </div>
+            <div className="space-y-2">
+              <dt>
+                <Label kind="ASSUMPTION" />
+              </dt>
+              <dd className="text-ink-soft">Prices and tariffs we assumed. They stay marked until a supplier quote confirms them.</dd>
+            </div>
+            <div className="space-y-2">
+              <dt>
+                <Label kind="BENCHMARK" />
+              </dt>
+              <dd className="text-ink-soft">
+                A detailed EnergyPlus simulation that cross-checks the fast model. Shown once those runs are in.
+              </dd>
+            </div>
+          </dl>
+        </div>
       </section>
     </>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: string }) {
+  return (
+    <li className="border-t-4 border-ink pt-4">
+      <p className="figure text-4xl text-shade">{n}</p>
+      <h3 className="mt-3 text-xl font-bold">{title}</h3>
+      <p className="mt-2 leading-relaxed text-ink-soft">{children}</p>
+    </li>
   );
 }
