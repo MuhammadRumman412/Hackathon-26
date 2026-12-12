@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { compareCities, getMeta, pareto } from "../api/client";
 import { GeminiSpark } from "../components/Gemini";
 import { House3D } from "../components/house3d/House3DLazy";
+import { PlanIcon } from "../components/HouseIcons";
 import { Label } from "../components/Label";
 import { CityTiles, DesignGrid, FitScatter, SunDay } from "../components/LandingVisuals";
 import { designSummary } from "../lib/design";
@@ -56,11 +57,20 @@ export function Landing() {
             className="h-80 w-full md:h-[min(64svh,38rem)]"
             description="A 3D model of a single-storey house with a flat roof. The sun moves across the sky and the shading overhangs keep it off the windows."
           />
-          <p className="mt-2 line-clamp-2 text-sm text-ink-soft">
-            {lahore
-              ? `Lahore's best house for ${formatPkr(SHOWCASE.budget_pkr)}: ${designSummary(lahore.recommended.options).toLowerCase()}. Drag to turn it.`
-              : "Drag to turn the house."}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+            <p className="line-clamp-2 min-w-[16rem] flex-1 text-ink-soft">
+              {lahore
+                ? `Lahore's best house for ${formatPkr(SHOWCASE.budget_pkr)}: ${designSummary(lahore.recommended.options).toLowerCase()}. Drag to turn it.`
+                : "Drag to turn the house."}
+            </p>
+            <Link
+              to={`/results?city=${LAHORE.station}&mode=new_build&facing=unknown&ac=${SHOWCASE.behaviour}&budget=${SHOWCASE.budget_pkr}&view=rooms#house`}
+              className="inline-flex items-center gap-1.5 font-semibold text-shade underline underline-offset-4"
+            >
+              <PlanIcon className="size-4" />
+              See its rooms inside
+            </Link>
+          </div>
         </div>
       </section>
 

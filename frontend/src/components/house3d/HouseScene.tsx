@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react
 import { Canvas, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import { AdditiveBlending, Color, Vector3 } from "three";
-import type { HouseOptions } from "./House3DLazy";
+import type { HouseOptions, HouseView } from "./House3DLazy";
 import { Compass, GROUND_RADIUS } from "./Compass";
 import { HouseModel } from "./HouseModel";
 import { roomLayout } from "./layout";
@@ -189,13 +189,13 @@ export default function HouseScene({
   options,
   lat,
   autoPlay = false,
-  rooms = false,
+  view = "outside",
   canvasClassName = "",
 }: {
   options: HouseOptions;
   lat: number;
   autoPlay?: boolean;
-  rooms?: boolean;
+  view?: HouseView;
   canvasClassName?: string;
 }) {
   const sliderId = useId();
@@ -226,7 +226,6 @@ export default function HouseScene({
   const sun = solarPosition(lat, dayOfYear, hour);
   const timeText = `${formatHour(hour)}, ${SEASON_LABEL[season]}`;
   const stop = () => setPlaying(false);
-  const [view, setView] = useState<"outside" | "rooms">("outside");
   const frontBearing = ORIENTATION_AZIMUTH[options.orientation];
   const layout = useMemo(() => roomLayout(frontBearing, lat), [frontBearing, lat]);
 
@@ -305,23 +304,6 @@ export default function HouseScene({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {rooms && (
-            <div role="group" aria-label="What to show" className="inline-flex rounded-full border border-ink/25 p-0.5">
-              {(["outside", "rooms"] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={() => setView(v)}
-                  className={`rounded-full px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade ${
-                    view === v ? "bg-shade text-plaster" : "text-ink hover:bg-ink/10"
-                  }`}
-                >
-                  {v === "outside" ? "Outside" : "Rooms inside"}
-                </button>
-              ))}
-            </div>
-          )}
           <div role="group" aria-label="Day of the year" className="inline-flex rounded-full border border-ink/25 p-0.5">
             {(["june", "december"] as const).map((s) => (
               <button
