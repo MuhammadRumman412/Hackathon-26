@@ -7,6 +7,7 @@ import { PassiveHouse } from "../components/passive/PassiveHouseLazy";
 import { PlanSketch } from "../components/passive/PlanSketch";
 import type { Reason } from "../components/passive/types";
 import { readPlan, writePlan } from "../lib/plan";
+import { useTitle } from "../lib/useTitle";
 import { STATIONS } from "../lib/vocab";
 
 type View = "outside" | "inside";
@@ -31,6 +32,7 @@ export function Design() {
   const view: View = params.get("view") === "inside" ? "inside" : "outside";
   const [highlight, setHighlight] = useState<Reason["part"] | null>(null);
   const design = DESIGNS[city];
+  useTitle(`House design for ${STATIONS.find((s) => s.key === city)?.city}`);
   const c = design.climate;
   // Arriving from a plan: keep it so the family can go back to their numbers.
   const plan = readPlan(params);

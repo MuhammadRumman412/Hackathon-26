@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pvlib
 
-from src.costs import DEFAULTS, INVERTER_COP, PV_SIZES
+from src.costs import APPLIANCE_W, DEFAULTS, INVERTER_COP, PV_SIZES
 
 ROOT = Path(__file__).resolve().parents[1]
 CITIES = ["Islamabad", "Lahore", "Karachi"]
@@ -233,15 +233,23 @@ def generate_extras(load_weather, bedroom_output, solar_output, source, period):
     """B2 rows (same columns as annual.csv) and rooftop-solar self-use for every design and habit.
 
     Self-use = sum over the year's hours of min(house demand, panel output), for the current AC
-    (COP from src/costs.py) and an inverter AC."""
+    (COP from src/costs.py) and an inverter AC. Demand uses the habit's appliance timing
+    (APPLIANCE_W: fridge, daytime use, evenings) in place of the plug load's hourly shape, with the
+    same daily total, so the tables' `other` (lights and plugs) stays as it is."""
     bedroom_rows, solar_rows = [], []
     for city, station in zip(CITIES, STATIONS):
         weather_data = load_weather(city)
         hour = weather_data[0].index.hour.to_numpy()
         pv = pv_per_kwp(weather_data)
+        appliances = {b: np.asarray(w)[hour] / 1000 for b, w in APPLIANCE_W.items()}
         for design in DESIGNS:
             key, g, h, decay, equilibrium = house(weather_data, *design)
             other = (g["lights"] + g["plugs"]) / 1000
+            for use in appliances.values():
+                # Same appliance units every day as the plug load: only their timing changes.
+                assert np.allclose(
+                    use.reshape(-1, 24).sum(1), g["plugs"].reshape(-1, 24).sum(1) / 1000
+                )
             runs = {
                 b: simulate(equilibrium, decay, h, enabled)
                 for b, enabled in schedules(hour).items()
@@ -254,8 +262,9 @@ def generate_extras(load_weather, bedroom_output, solar_output, source, period):
             )
             for behaviour, (_, _, _, loads, _) in runs.items():
                 heating, cooling = np.maximum(loads, 0), np.maximum(-loads, 0)
+                electricity = g["lights"] / 1000 + appliances[behaviour]
                 for ac, cop in (("keep", DEFAULTS["cop_cool"]), ("inverter", INVERTER_COP)):
-                    demand = heating / 3 + cooling / cop + other
+                    demand = heating / 3 + cooling / cop + electricity
                     for kwp in PV_SIZES:
                         solar_rows.append(
                             [station, behaviour, key, ac, kwp, round(kwp * pv.sum(), 3),

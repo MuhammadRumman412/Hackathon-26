@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 
 // Gemini's four-point spark (path from Simple Icons, CC0) in the Gemini blue → violet → rose gradient.
@@ -21,19 +21,63 @@ export function GeminiSpark({ className = "size-5" }: { className?: string }) {
   );
 }
 
+/** Pixels the page must move in one direction before the button changes state, so a jittery scroll doesn't flicker it. */
+const SCROLL_SLACK = 12;
+/** Near the top or the bottom of the page the button always shows: the footer keeps room for it. */
+const EDGE = 80;
+
 /**
- * The way into the chat from every page: a pill with a Gemini-gradient ring, fixed to the bottom right.
+ * True while the reader scrolls down through a page, so the floating button steps out of the way of the
+ * controls they are reaching for. Scrolling back up, or reaching the top or the bottom, brings it back.
+ */
+function useTuckedWhileScrollingDown() {
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let anchor = window.scrollY;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const bottom = document.documentElement.scrollHeight - window.innerHeight;
+      if (y < EDGE || y > bottom - EDGE) {
+        setTucked(false);
+        anchor = y;
+      } else if (Math.abs(y - anchor) > SCROLL_SLACK) {
+        setTucked(y > anchor);
+        anchor = y;
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return [tucked, setTucked] as const;
+}
+
+/**
+ * The way into the chat from every page: a Gemini-gradient ring fixed to the bottom right, a round spark
+ * on phones and a labelled pill from tablet up. It slides away while the reader scrolls down so it never
+ * sits on a control they are about to use, and comes back on scroll up or keyboard focus.
  * The chat page itself doesn't need it. On a results page `to` opens the chat on that plan.
  */
 export function AskGeminiButton({ to = "/chat" }: { to?: string }) {
+  const [tucked, setTucked] = useTuckedWhileScrollingDown();
   return (
     <Link
       to={to}
-      className="group fixed right-4 bottom-4 z-40 rounded-full bg-[linear-gradient(120deg,#4796e3,#9177c7_55%,#ca6673)] p-[2px] shadow-[0_6px_32px_-4px_rgba(145,119,199,0.75)] transition-shadow hover:shadow-[0_8px_44px_-2px_rgba(145,119,199,0.95)] sm:right-6 sm:bottom-6"
+      onFocus={() => setTucked(false)}
+      className={`group fixed right-4 bottom-4 z-40 rounded-full bg-[linear-gradient(120deg,#4796e3,#9177c7_55%,#ca6673)] p-[2px] shadow-[0_6px_32px_-4px_rgba(145,119,199,0.75)] transition-[translate,opacity,box-shadow] duration-300 ease-out hover:shadow-[0_8px_44px_-2px_rgba(145,119,199,0.95)] motion-reduce:transition-none sm:right-6 sm:bottom-6 ${
+        tucked ? "pointer-events-none opacity-0 motion-safe:translate-y-[calc(100%+1.5rem)]" : ""
+      }`}
     >
-      <span className="flex items-center gap-2.5 rounded-full bg-paper px-5 py-3 text-base font-semibold text-ink">
-        <GeminiSpark className="size-6 transition-transform duration-500 motion-safe:group-hover:rotate-90" />
-        Ask Gemini
+      <span className="flex size-14 items-center justify-center gap-2.5 rounded-full bg-paper text-base font-semibold text-ink sm:size-auto sm:px-5 sm:py-3">
+        <GeminiSpark className="size-7 transition-transform duration-500 motion-safe:group-hover:rotate-90 sm:size-6" />
+        <span className="sr-only sm:not-sr-only">Ask Gemini</span>
       </span>
     </Link>
   );

@@ -18,6 +18,7 @@ import {
   writePlan,
   type PlanState,
 } from "../lib/plan";
+import { useTitle } from "../lib/useTitle";
 import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES, behaviourTitle, cityName, facingName } from "../lib/vocab";
 
 const STEP_TITLES = ["City", "House", "Direction", "AC use", "Budget"];
@@ -43,6 +44,7 @@ export function Plan() {
   const requested = Number(params.get("step") ?? 0);
   // Never show a step whose earlier steps are still unanswered.
   const step = Math.max(0, Math.min(Number.isInteger(requested) ? requested : 0, missing ?? LAST, LAST));
+  useTitle(`Plan my upgrades, step ${step + 1} of ${STEP_COUNT}: ${STEP_TITLES[step]}`);
 
   const go = (next: PlanState, nextStep = step) => {
     const q = writePlan(next);

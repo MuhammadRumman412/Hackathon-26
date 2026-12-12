@@ -86,13 +86,13 @@ Response:
   "alternatives": ["DesignCard"],
   "reference": { "design_key": "string", "annual_kwh_SIMULATED": 0.0 },
   "conventional_rules_result": "DesignCard | null",
-  "next_100k": { "adds": ["option name"], "extra_saving_pct_SIMULATED": 0.0, "extra_cost_pkr_ASSUMPTION": 0.0, "extra_saving_pkr_per_year_ASSUMPTION": 0 },
+  "next_100k": { "adds": ["option name"], "drops": ["option name"], "extra_saving_pct_SIMULATED": 0.0, "extra_cost_pkr_ASSUMPTION": 0.0, "extra_saving_pkr_per_year_ASSUMPTION": 0 },
   "calibration": "null | { bill_yearly_kwh, model_yearly_kwh_SIMULATED, ac_factor, other_factor, method: ac_use | whole_house, note }",
   "disclaimer": "string"
 }
 ```
 
-`next_100k` is `null` when nothing better fits within budget + Rs 100,000.
+`next_100k` is `null` when nothing better fits within budget + Rs 100,000. Otherwise `adds` lists the options only the bigger-budget plan has and `drops` (added) the options it removes, so both non-empty means a swap; `extra_cost_pkr_ASSUMPTION` is the net cost difference between the two plans.
 
 ### DesignCard
 

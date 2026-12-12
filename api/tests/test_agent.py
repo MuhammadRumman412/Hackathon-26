@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from google.genai import errors, types
 
+import agent.bill as bill
 import agent.gemini as gemini
 from agent.grounding import ungrounded
 from api.main import app
@@ -221,7 +222,13 @@ def test_bill_reading_gives_rate_and_year(monkeypatch):
     assert seen["mime"] == "image/jpeg"
     assert body["rate_pkr_per_kwh"] == 69.1 and body["rate_plausible"] is True
     assert body["yearly_units_kwh"] == sum(r["units_kwh"] for r in HISTORY)
-    assert body["company"] == "LESCO" and body["model"] == MODELS[0]
+    assert body["company"] == "LESCO" and body["model"] == bill.FAST
+
+
+def test_busy_fast_bill_model_falls_back_to_a_full_model(monkeypatch):
+    busy = [gemini_error(*DOWN)] * 3
+    body = post(monkeypatch, "/api/agent/read-bill", PHOTO, *busy, bill_json()).json()
+    assert body["model"] == bill.BILL_MODELS[3] != bill.FAST and body["units_kwh"] == 412
 
 
 @pytest.mark.parametrize(

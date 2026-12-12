@@ -24,6 +24,7 @@ import { useChatLink } from "../lib/chatLink";
 import { changesText, designSummary, hasOverhang, isInsulated, lowerFirst } from "../lib/design";
 import { formatKwh, formatPct, formatPkr, formatRate, formatYears } from "../lib/format";
 import { chatQuery, readPlan, toRequest, writePlan } from "../lib/plan";
+import { useTitle } from "../lib/useTitle";
 import { behaviourTitle, cityName, facingName, station, WINDOW_SIZES, windowSize } from "../lib/vocab";
 
 // Extra monthly bill a family may accept for the windows they want.
@@ -41,6 +42,7 @@ export function Results() {
     // Keep the page (and the bill reader's numbers) on screen while a changed price or bill reruns the plan.
     placeholderData: keepPreviousData,
   });
+  useTitle(request ? `Your plan for ${cityName(request.station)}` : "No plan yet");
 
   if (!request) {
     return (
@@ -382,28 +384,48 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
   );
 }
 
+// Layout from the Google Stitch screen "What your next Rs 1 lakh buys" (design/stitch/next-lakh-swap-card.*):
+// what the bigger plan adds and what it drops, then the net cost of the swap.
 function NextLakh({ next }: { next: NonNullable<RecommendResponse["next_100k"]> }) {
   const monthly = next.extra_saving_pkr_per_year_ASSUMPTION / 12;
+  const swap = next.drops.length > 0;
   return (
-    <p className="mt-2 text-lg">
-      Adding <span className="font-semibold">{next.adds.map(lowerFirst).join(" and ")}</span> for{" "}
-      {formatPkr(next.extra_cost_pkr_ASSUMPTION)} more <Label kind="ASSUMPTION" />{" "}
-      {Math.round(monthly) > 0 ? (
-        <>
-          cuts the bill by another {formatPkr(monthly)} a month ({formatPkr(next.extra_saving_pkr_per_year_ASSUMPTION)} a
-          year) <Label kind="ASSUMPTION" />
-        </>
-      ) : (
-        "barely changes the bill"
-      )}
-      {next.extra_saving_pct_SIMULATED > 0 && (
-        <>
-          {" "}
-          and another {formatPct(next.extra_saving_pct_SIMULATED)} of the typical house's electricity{" "}
-          <Label kind="SIMULATED" />
-        </>
-      )}
-    </p>
+    <>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+        {next.adds.length > 0 && (
+          <>
+            <dt className="text-ink-soft">Adds</dt>
+            <dd className="font-semibold">{next.adds.map(lowerFirst).join(" and ")}</dd>
+          </>
+        )}
+        {swap && (
+          <>
+            <dt className="text-ink-soft">Drops</dt>
+            <dd className="font-semibold">{next.drops.map(lowerFirst).join(" and ")}</dd>
+          </>
+        )}
+      </dl>
+      <p className="mt-4 border-t border-line pt-4 text-lg">
+        {swap ? "Swapping costs" : "Adding it costs"}{" "}
+        <span className="font-bold text-sun tabular">{formatPkr(next.extra_cost_pkr_ASSUMPTION)}</span> more{" "}
+        <Label kind="ASSUMPTION" />{" "}
+        {Math.round(monthly) > 0 ? (
+          <>
+            and cuts the bill by another <span className="font-bold text-sun tabular">{formatPkr(monthly)}</span> a month (
+            {formatPkr(next.extra_saving_pkr_per_year_ASSUMPTION)} a year) <Label kind="ASSUMPTION" />
+          </>
+        ) : (
+          "and barely changes the bill"
+        )}
+        {next.extra_saving_pct_SIMULATED > 0 && (
+          <>
+            , saving another {formatPct(next.extra_saving_pct_SIMULATED)} of the typical house's electricity{" "}
+            <Label kind="SIMULATED" />
+          </>
+        )}
+        .
+      </p>
+    </>
   );
 }
 

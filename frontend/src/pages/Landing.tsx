@@ -11,6 +11,7 @@ import { DESIGNS } from "../components/passive/designs";
 import { PlanSketch } from "../components/passive/PlanSketch";
 import { designSummary, lowerFirst } from "../lib/design";
 import { formatPkr } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 import { STATIONS, station, weatherLabel } from "../lib/vocab";
 
 const SHOWCASE = { behaviour: "B1", budget_pkr: 500_000 } as const;
@@ -19,6 +20,7 @@ const LAHORE = { ...SHOWCASE, station: "LHR" } as const;
 const PLAIN_HOUSE = { orientation: "S", wwr: 0.25, overhang: "none", wall: "uninsulated", roof: "uninsulated" } as const;
 
 export function Landing() {
+  useTitle(null);
   const cities = useQuery({ queryKey: ["compare", SHOWCASE], queryFn: () => compareCities(SHOWCASE), retry: 1 });
   const designs = useQuery({ queryKey: ["pareto", LAHORE], queryFn: () => pareto(LAHORE), retry: 1 });
   const meta = useQuery({ queryKey: ["meta"], queryFn: getMeta, retry: 1 });

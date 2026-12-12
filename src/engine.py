@@ -311,8 +311,10 @@ def recommend(req, window=None):
     bigger = choose(req, candidates, req.budget_pkr + 100000)
     next_step = None
     if rank(req, bigger)[0] < rank(req, best)[0]:
+        # The bigger plan can swap an option out as well as add one; the cost is the net difference.
         next_step = dict(
             adds=[k for k in bigger["option_names"] if k not in best["option_names"]],
+            drops=[k for k in best["option_names"] if k not in bigger["option_names"]],
             extra_cost_pkr_ASSUMPTION=bigger["incremental_cost_pkr_ASSUMPTION"]
             - best["incremental_cost_pkr_ASSUMPTION"],
             extra_saving_pct_SIMULATED=round(

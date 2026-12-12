@@ -20,6 +20,12 @@ router = APIRouter()
 MAX_BYTES = 4_000_000
 # An average rate (all taxes in) outside this band means a number was misread.
 PLAUSIBLE_RATE = (15, 150)
+# Copying printed numbers needs no reasoning: Flash-Lite with minimal thinking read the sample bill
+# exactly in about 2.5 s, against 15 s for gemini-3.6-flash and 20-30 s for gemini-3.8-flash with low
+# thinking. Flash-Lite is often briefly busy (503 in about 2 s), so it gets three tries, then the
+# faster Flash, then the usual order.
+FAST = "gemini-3.5-flash-lite"
+BILL_MODELS = [FAST, FAST, FAST, *dict.fromkeys(["gemini-3.6-flash", *(m for m in gemini.MODELS if m != FAST)])]
 
 PROMPT = """This should be a photo of a Pakistani electricity bill (LESCO, IESCO, K-Electric, MEPCO,
 FESCO, GEPCO, PESCO, HESCO, SEPCO, QESCO, TESCO or similar).
@@ -110,7 +116,7 @@ def read_bill(req: BillRequest):
         config = types.GenerateContentConfig(
             response_mime_type="application/json",
             response_json_schema=SCHEMA,
-            thinking_config=gemini.thinking(model),
+            thinking_config=gemini.thinking(model, types.ThinkingLevel.MINIMAL if model == FAST else types.ThinkingLevel.LOW),
             temperature=0,
         )
         response = gemini.generate(client, model, [types.Content(role="user", parts=parts)], config)
@@ -122,4 +128,4 @@ def read_bill(req: BillRequest):
             raise HTTPException(502, "Gemini's reading of the bill came back garbled. Try the photo again.")
         return check(read) | dict(model=model)
 
-    return gemini.with_fallback(read)
+    return gemini.with_fallback(read, BILL_MODELS)

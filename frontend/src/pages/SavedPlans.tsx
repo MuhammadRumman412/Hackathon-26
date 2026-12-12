@@ -3,11 +3,15 @@ import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { loadPlan, myPlans, shareLink, type SavedPlan } from "../lib/firebase";
 import { formatPct, formatPkr } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 
 /** `/s/:id`: a shared plan link. Looks the plan up in Firestore and opens its results. */
 export function SharedPlan() {
   const { id = "" } = useParams();
   const plan = useQuery({ queryKey: ["saved-plan", id], queryFn: () => loadPlan(id), retry: 1 });
+  useTitle(
+    plan.isError ? "Couldn't open this plan" : plan.data === null ? "Saved plan not found" : "Opening a saved plan",
+  );
 
   if (plan.data) return <Navigate to={`/results?${plan.data.query}`} replace />;
   return (
@@ -35,6 +39,7 @@ export function SharedPlan() {
 /** `/plans`: the plans saved from this browser. */
 export function MyPlans() {
   const plans = useQuery({ queryKey: ["my-plans"], queryFn: myPlans, retry: 1, staleTime: 0 });
+  useTitle("My saved plans");
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-10">

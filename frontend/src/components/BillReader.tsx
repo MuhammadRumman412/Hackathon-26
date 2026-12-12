@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readBill } from "../api/client";
 import { digest, geminiUnavailable, saveAnswer, savedAnswer } from "../lib/savedAnswers";
 import type { BillReading } from "../api/types";
@@ -96,24 +96,38 @@ export function BillReader(props: {
   const [amount, setAmount] = useState("");
   const [yearly, setYearly] = useState("");
   const [source, setSource] = useState<Source>("gemini");
+  // Progress while Gemini reads: the photo being read, which step it's on and when it started.
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"preparing" | "reading">("preparing");
+  const [startedAt, setStartedAt] = useState(0);
+  const [now, setNow] = useState(0);
+  // Each read gets a number; a reading that arrives after the family switched to typing is dropped.
+  const run = useRef(0);
   const read = useMutation({
-    mutationFn: async (input: File | "sample"): Promise<{ reading: BillReading; source: Source }> => {
+    mutationFn: async (input: File | "sample"): Promise<{ reading: BillReading; source: Source; id: number }> => {
+      const id = ++run.current;
+      setPhase("preparing");
+      setStartedAt(Date.now());
+      setNow(Date.now());
       const photo = input === "sample" ? await sampleBill() : input;
+      setPhotoUrl(URL.createObjectURL(photo));
       const image = await photoToJpegBase64(photo);
+      setPhase("reading");
       const key = await digest(image);
       try {
         const reading = await readBill({ image_base64: image, mime_type: "image/jpeg" });
         saveAnswer("bill", key, reading);
-        return { reading, source: "gemini" };
+        return { reading, source: "gemini", id };
       } catch (err) {
         if (!geminiUnavailable(err)) throw err;
         const saved = savedAnswer<BillReading>("bill", key);
-        if (saved) return { reading: saved, source: "saved" };
-        if (input === "sample") return { reading: SAMPLE_READING, source: "printed" };
+        if (saved) return { reading: saved, source: "saved", id };
+        if (input === "sample") return { reading: SAMPLE_READING, source: "printed", id };
         throw err;
       }
     },
-    onSuccess: ({ reading: r, source: from }) => {
+    onSuccess: ({ reading: r, source: from, id }) => {
+      if (id !== run.current) return;
       setReading(r);
       setSource(from);
       setUnits(r.units_kwh?.toString() ?? "");
@@ -121,6 +135,19 @@ export function BillReader(props: {
       setYearly(r.yearly_units_kwh?.toString() ?? "");
     },
   });
+
+  // A seconds counter while the bill is being read.
+  useEffect(() => {
+    if (!read.isPending) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [read.isPending]);
+
+  useEffect(() => {
+    if (!photoUrl) return;
+    return () => URL.revokeObjectURL(photoUrl);
+  }, [photoUrl]);
+  const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
 
   const u = Number(units);
   const a = Number(amount);
@@ -195,6 +222,63 @@ export function BillReader(props: {
         <p role="alert" className="mt-4 text-alert">
           {read.error.message}
         </p>
+      )}
+
+      {read.isPending && (
+        // Layout from the Google Stitch screen "Use your own electricity bill panel"
+        // (design/stitch/bill-reading-panel.*): the photo, three steps, and how long it has taken.
+        <div className="mt-5 flex flex-wrap gap-5 border-t border-line pt-5">
+          {photoUrl && (
+            <img
+              src={photoUrl}
+              alt="The bill being read"
+              className="h-36 w-28 shrink-0 rounded-md border border-line object-cover"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <ol className="grid gap-3" aria-live="polite">
+              {[
+                { text: "Photo made smaller for upload", state: phase === "preparing" ? "now" : "done" },
+                { text: "Gemini is reading the units and the amount", state: phase === "reading" ? "now" : "next" },
+                { text: "You check the numbers before they're used", state: "next" },
+              ].map((step) => (
+                <li
+                  key={step.text}
+                  aria-current={step.state === "now" ? "step" : undefined}
+                  className={`flex items-center gap-3 ${step.state === "next" ? "text-ink-soft" : step.state === "now" ? "font-semibold" : ""}`}
+                >
+                  {step.state === "done" ? (
+                    <svg viewBox="0 0 20 20" className="size-5 shrink-0 text-shade" aria-hidden="true">
+                      <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="m6.3 10.2 2.5 2.5 4.9-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                    </svg>
+                  ) : (
+                    <span className="grid size-5 shrink-0 place-items-center" aria-hidden="true">
+                      <span
+                        className={`rounded-full ${step.state === "now" ? "size-3 bg-shade motion-safe:animate-pulse" : "size-2 bg-line"}`}
+                      />
+                    </span>
+                  )}
+                  {step.text}
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 text-sm text-ink-soft tabular">
+              {elapsed === 1 ? "1 second" : `${elapsed} seconds`}. Reading a bill usually takes under 30 seconds.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                run.current++;
+                read.reset();
+                setManual(true);
+              }}
+              className="mt-3 min-h-11 font-semibold text-shade underline underline-offset-2"
+            >
+              Type the numbers in instead
+            </button>
+          </div>
+        </div>
       )}
 
       {(reading || manual) && !read.isPending && (

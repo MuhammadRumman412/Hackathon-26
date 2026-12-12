@@ -146,6 +146,8 @@ export interface RecommendResponse {
   conventional_rules_result: DesignCard | null;
   next_100k: {
     adds: string[];
+    /** Options the bigger-budget plan removes; the cost is the net difference of the swap. */
+    drops: string[];
     extra_saving_pct_SIMULATED: number;
     extra_cost_pkr_ASSUMPTION: number;
     extra_saving_pkr_per_year_ASSUMPTION: number;

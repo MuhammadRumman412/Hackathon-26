@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 import { getMeta } from "../api/client";
 import { Label } from "../components/Label";
 import { formatPkr } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 import { weatherLabel } from "../lib/vocab";
 
 export function AboutScience() {
+  useTitle("How we calculate");
   const meta = useQuery({ queryKey: ["meta"], queryFn: getMeta, retry: 1 });
   const d = meta.data?.defaults;
   const ac = meta.data?.ac_upgrade;
@@ -134,6 +136,15 @@ export function AboutScience() {
           With solar, the energy shown is the units bought from the grid, and the bill is those units at your price
           minus the exported units at the buyback rate.
         </p>
+        <p>
+          To work out how much solar the house uses itself, the model uses the same yearly appliance use, shifted to
+          when it happens: a fridge running all the time (118 W, from NEECA's figure for a non-inverter fridge), about
+          150 W more from 8 am to 6 pm while someone is at home (a ceiling fan, TV and water pump), and the rest in
+          the evening. If both adults work and the AC runs after work, nobody is home in the day, so the rest falls
+          before work and in the evening. The yearly units stay the same; only how much of them solar can cover
+          changes. The heat from these appliances still follows the simpler pattern inside the house model, an
+          approximation. <Label kind="ASSUMPTION" />
+        </p>
       </section>
 
       <section className="space-y-3">
@@ -180,6 +191,7 @@ export function AboutScience() {
           <li>The model treats the house as one room and ignores humidity, so Karachi's sticky heat is underplayed.</li>
           <li>Cooling only the bedrooms uses a simple two-zone model, not a room-by-room one.</li>
           <li>Solar output ignores shade from water tanks and neighbouring buildings.</li>
+          <li>Fridge and daytime appliance use is one assumed pattern for every home; yours may be higher or lower.</li>
           <li>Bills use one flat price per unit. Real Pakistani tariffs rise in slabs, so big savings can be worth more.</li>
           <li>Climate Plot gives no structural advice. Ask an engineer before adding weight to a roof or changing walls.</li>
           <li>The 3D model is conceptual, not a construction drawing.</li>

@@ -20,6 +20,37 @@ AC_UNIT_PRICE = {"retrofit": 175_000, "new_build": 40_000}
 # Rooftop solar, on-grid, installed, no battery (about Rs 0.8-1.0 lakh per kW, Nov 2026).
 PV_SIZES = (3, 5, 8)
 PV_PRICE_PER_KWP = 100_000
+# When the appliances run, by hour of day (W), for rooftop-solar self-use only. Same daily use as
+# the thermal model's plug load (3 W/m² x 120 m², a quarter of it 08:00-18:00: 360 W x 14 h + 90 W
+# x 10 h = 5,940 Wh), so bills are unchanged; only the timing moves. Lights keep their own model.
+# - Fridge, always on: 118 W, NEECA's figure for a non-inverter refrigerator (1,036 kWh a year; 91%
+#   of fridges made in Pakistan). NEEC Action Plan 2023-2030, NEECA:
+#   https://neeca.pk/neecagov/neecafiles/NEEC-Action-Plan-2023-2030.pdf
+# - Someone at home 08:00-18:00: 150 W, about one ceiling fan (same plan: about 120 W for a standard
+#   fan) plus a TV, chargers and the water pump averaged over the year. An assumption. Left out for
+#   B3, where both adults are out at work.
+# - The rest of the day's use: evenings 18:00-23:00, and for B3 also 06:00-08:00 before work.
+#   23:00-08:00 is the fridge alone otherwise.
+PLUG_WH_PER_DAY = 360 * 14 + 90 * 10
+FRIDGE_W = 118
+AT_HOME_W = 150
+
+
+def _appliances(at_home, busy_hours):
+    watts = [FRIDGE_W + (AT_HOME_W if at_home and 8 <= h < 18 else 0) for h in range(24)]
+    rest = (PLUG_WH_PER_DAY - sum(watts)) / len(busy_hours)
+    return tuple(w + (rest if h in busy_hours else 0) for h, w in enumerate(watts))
+
+
+_EVENING = range(18, 23)
+APPLIANCE_W = {
+    "B0": _appliances(True, _EVENING),
+    "B1": _appliances(True, _EVENING),
+    "B2": _appliances(True, _EVENING),
+    "B3": _appliances(False, (6, 7, *_EVENING)),
+}
+
+
 # Incremental construction allowances per m², relative to an uninsulated shell
 # with 15% glazing. 132 m² gross wall area, 120 m² flat roof.
 RATES = {"50 mm insulation": 1200, "Additional glazing": 6500, "Overhang": 3500}

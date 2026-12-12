@@ -33,11 +33,11 @@ class Failed(Exception):
         self.code, self.status = err.code, err.status
 
 
-def thinking(model: str) -> types.ThinkingConfig:
+def thinking(model: str, level: types.ThinkingLevel = types.ThinkingLevel.LOW) -> types.ThinkingConfig:
     # Gemini 2.x takes a token budget; 3.x and later take a level.
     if model.startswith("gemini-2"):
         return types.ThinkingConfig(thinking_budget=0)
-    return types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
+    return types.ThinkingConfig(thinking_level=level)
 
 
 def generate(gemini, model, contents, config):
@@ -60,10 +60,10 @@ def _quota_reset() -> str:
     return f"at {local.hour % 12 or 12} {'am' if local.hour < 12 else 'pm'} Pakistan time"
 
 
-def with_fallback(work: Callable[[str], T]) -> T:
+def with_fallback(work: Callable[[str], T], models: list[str] = MODELS) -> T:
     """Run `work(model)` on each model in turn until one finishes."""
     failures = []
-    for model in MODELS:
+    for model in models:
         try:
             return work(model)
         except Failed as err:

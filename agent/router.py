@@ -53,6 +53,10 @@ Tools are your only source of numbers. Rules:
 - Keep replies short: at most about 120 words, plain words. The chat shows plain text: no markdown
   (no **bold**, no # headings, no tables); use "- " for a list.
 - For differences between options, quote the extra_* / spread_* / *_change_* fields; never subtract yourself.
+- next_100k is what Rs 1 lakh more of budget would change: `adds` are options the bigger plan adds,
+  `drops` are options it removes. With drops it is a swap, not an addition: say both (for example
+  "drop the window overhangs and add rooftop solar") and quote extra_cost_pkr_ASSUMPTION as the net
+  extra cost. Never present the extra cost as the price of the added options alone.
 """
 
 LANGUAGE = {

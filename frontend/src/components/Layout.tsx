@@ -134,8 +134,8 @@ export function Layout() {
         </ChatLinkContext.Provider>
       </main>
       <footer className="relative z-10 border-t border-line bg-paper/80">
-        {/* Extra room at the bottom on phones so the floating button never covers the footer text. */}
-        <div className="mx-auto grid max-w-6xl gap-4 px-5 pt-8 pb-24 sm:pb-8 md:grid-cols-[1fr_auto] md:items-end">
+        {/* Room under the footer at every width, so the floating Ask Gemini button never covers its links. */}
+        <div className="mx-auto grid max-w-6xl gap-4 px-5 pt-8 pb-24 md:grid-cols-[1fr_auto] md:items-end">
           <div className="space-y-2">
             <Disclaimer />
             <p className="text-sm text-ink-soft">

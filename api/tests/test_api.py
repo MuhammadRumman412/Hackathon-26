@@ -134,6 +134,23 @@ def test_bill_matching_sets_the_typical_house_to_the_bill():
     assert client.post("/api/recommend", json=request).json()["calibration"] is None
 
 
+def test_next_100k_lists_what_the_bigger_plan_drops():
+    # Rs 1 lakh more swaps the window overhangs for 3 kW of solar: the overhangs must be listed as
+    # dropped, and the extra cost is the net difference, not the price of the solar.
+    data = request | dict(budget_pkr=600000, include_ac_choice=True, include_pv=True)
+    plan = client.post("/api/recommend", json=data).json()
+    bigger = client.post(
+        "/api/recommend", json=data | dict(budget_pkr=data["budget_pkr"] + 100000)
+    ).json()["recommended"]
+    current, step = plan["recommended"], plan["next_100k"]
+    assert "Overhang" in step["drops"] and "Rooftop solar 3 kW" in step["adds"]
+    assert step["drops"] == [n for n in current["option_names"] if n not in bigger["option_names"]]
+    assert step["adds"] == [n for n in bigger["option_names"] if n not in current["option_names"]]
+    assert step["extra_cost_pkr_ASSUMPTION"] == (
+        bigger["incremental_cost_pkr_ASSUMPTION"] - current["incremental_cost_pkr_ASSUMPTION"]
+    )
+
+
 @pytest.mark.parametrize("behaviour", ["B1", "B2"])
 def test_solar_and_inverter_cards_add_up(behaviour):
     data = request | dict(

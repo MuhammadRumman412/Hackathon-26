@@ -10,6 +10,7 @@ import { loadChat, saveChat } from "../lib/firebase";
 import { formatPct, formatPkr } from "../lib/format";
 import { chatPlanFromQuery, requestToQuery } from "../lib/plan";
 import { geminiUnavailable, saveAnswer, savedAnswer } from "../lib/savedAnswers";
+import { useTitle } from "../lib/useTitle";
 import { BEHAVIOURS, cityName, FACINGS, STATIONS, WINDOW_SIZES } from "../lib/vocab";
 
 type Message = { role: "user"; text: string } | { role: "assistant"; response: ChatResponse };
@@ -51,6 +52,7 @@ const CHAT_KEY = "climateplot.chat";
 export function Chat() {
   const [params] = useSearchParams();
   const [startPlan] = useState(() => chatPlanFromQuery(params));
+  useTitle(startPlan ? `Ask Gemini about your ${cityName(startPlan.inputs.station)} plan` : "Ask Gemini");
   // A chat opened from a results page starts fresh on that plan; otherwise the last chat comes back.
   const [resumeId] = useState(() => (startPlan ? null : localStorage.getItem(CHAT_KEY)));
   const [chatId, setChatId] = useState(() => resumeId ?? crypto.randomUUID());
