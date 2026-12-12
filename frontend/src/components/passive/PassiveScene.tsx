@@ -705,7 +705,7 @@ export function HouseModel({
   flows,
   highlight,
   animateAir,
-  doorsOpen = false,
+  walkable = false,
 }: {
   design: PassiveDesign;
   view: PassiveView;
@@ -714,12 +714,12 @@ export function HouseModel({
   flows: Airflow[];
   highlight: HighlightPart | null;
   animateAir: boolean;
-  /** Swing the outside doors open (the walkthrough walks in through them). */
-  doorsOpen?: boolean;
+  /** Built for walking through: outside doors folded open, shafts opening at the ceiling. */
+  walkable?: boolean;
 }) {
   const inside = view === "inside";
   const leafy = season === "june" ? 0.85 : 0.22;
-  const { batches, jaalis } = useMemo(() => buildBoxes(design, inside, leafy, doorsOpen), [design, inside, leafy, doorsOpen]);
+  const { batches, jaalis } = useMemo(() => buildBoxes(design, inside, leafy, walkable), [design, inside, leafy, walkable]);
   useEffect(() => () => batches.forEach((b) => b.geometry.dispose()), [batches]);
   const jaaliTexture = useMemo(() => patternTexture("jaali"), []);
   const tiles = useMemo(() => {

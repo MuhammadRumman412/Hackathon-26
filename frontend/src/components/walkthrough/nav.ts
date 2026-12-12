@@ -11,11 +11,17 @@ export interface Clearance {
   r: number;
 }
 
-/** A way between two rooms: through a door or an open side. `via` runs from room a's side to room b's. */
+/**
+ * A way between two rooms: through a door or an open side. `via` runs from room a's side to room b's.
+ * `nearA` / `nearB`: extra turning points between a room's spot and the door, where a straight walk would
+ * clip an inside corner (L-shaped rooms); `nearA` runs from a's spot to `via`, `nearB` from `via` to b's.
+ */
 export interface NavLink {
   a: number;
   b: number;
   via: Pt[];
+  nearA: Pt[];
+  nearB: Pt[];
 }
 
 /** The way in: from a point outside, through the front door (or an open verandah side), to the room's spot. */
@@ -231,7 +237,7 @@ export function buildNav(design: PassiveDesign): Nav {
       const minus = roomAt(design, add(c, n, -(w.thickness / 2 + 0.15)));
       if (plus === minus) continue;
       if (plus >= 0 && minus >= 0) {
-        links.push({ a: minus, b: plus, via: [add(c, n, -APPROACH), c, add(c, n, APPROACH)] });
+        links.push({ a: minus, b: plus, via: [add(c, n, -APPROACH), c, add(c, n, APPROACH)], nearA: [], nearB: [] });
       } else {
         const room = plus >= 0 ? plus : minus;
         outdoor.push({ room, door: c, n: plus >= 0 ? [-n[0], -n[1]] : n });
@@ -246,7 +252,7 @@ export function buildNav(design: PassiveDesign): Nav {
       for (const s of sharedSpans(ra, rb)) {
         const mid: Pt = [(s.p[0] + s.q[0]) / 2, (s.p[1] + s.q[1]) / 2];
         if (wallCovers(design.walls, mid)) continue;
-        links.push({ a: i, b: j, via: [add(mid, s.n, -APPROACH), mid, add(mid, s.n, APPROACH)] });
+        links.push({ a: i, b: j, via: [add(mid, s.n, -APPROACH), mid, add(mid, s.n, APPROACH)], nearA: [], nearB: [] });
       }
     });
   });
@@ -285,24 +291,40 @@ export function buildNav(design: PassiveDesign): Nav {
     return (f && justInside(r, f.door, f.inward, avoid)) ?? spotOf(r, avoid);
   });
 
-  const entry: Entry | null = way
-    ? {
-        room: way.room,
-        path: [add(way.door, way.n, 6), add(way.door, way.n, APPROACH + 0.4), way.door, add(way.door, way.n, -APPROACH), spots[way.room]],
-        outward: way.n,
-      }
-    : null;
+  for (const l of links) {
+    l.nearA = detour(design.rooms[l.a], spots[l.a], l.via[0]);
+    l.nearB = detour(design.rooms[l.b], l.via[l.via.length - 1], spots[l.b]);
+  }
+
+  const inside = way ? add(way.door, way.n, -APPROACH) : null;
+  const entry: Entry | null =
+    way && inside
+      ? {
+          room: way.room,
+          path: [
+            add(way.door, way.n, 6),
+            add(way.door, way.n, APPROACH + 0.4),
+            way.door,
+            inside,
+            ...detour(design.rooms[way.room], inside, spots[way.room]),
+            spots[way.room],
+          ],
+          outward: way.n,
+        }
+      : null;
 
   const clear: Clearance[] = spots.map((p) => ({ a: p, b: p, r: SPOT_CLEAR }));
+  const strip = (pts: Pt[]) => {
+    for (let i = 0; i + 1 < pts.length; i++) clear.push({ a: pts[i], b: pts[i + 1], r: WALK_CLEAR });
+  };
   for (const l of links) {
-    clear.push({ a: spots[l.a], b: l.via[0], r: WALK_CLEAR });
-    clear.push({ a: l.via[0], b: l.via[l.via.length - 1], r: WALK_CLEAR });
-    clear.push({ a: l.via[l.via.length - 1], b: spots[l.b], r: WALK_CLEAR });
+    strip([spots[l.a], ...l.nearA, ...l.via, ...l.nearB, spots[l.b]]);
     clear.push({ a: l.via[1], b: l.via[1], r: DOOR_CLEAR });
   }
   for (const o of outdoor) {
     clear.push({ a: o.door, b: o.door, r: DOOR_CLEAR });
-    clear.push({ a: add(o.door, o.n, -APPROACH), b: spots[o.room], r: WALK_CLEAR });
+    const step = add(o.door, o.n, -APPROACH);
+    strip([step, ...detour(design.rooms[o.room], step, spots[o.room]), spots[o.room]]);
   }
   return { spots, links, entry, clear: clear.concat(avoid) };
 }
@@ -331,9 +353,66 @@ export function route(nav: Nav, from: number, to: number): Pt[] {
   const legs: Pt[][] = [];
   for (let r = to; r !== from; ) {
     const step = prev.get(r)!;
-    const via = step.link.a === step.room ? step.link.via : [...step.link.via].reverse();
-    legs.unshift([...via, nav.spots[r]]);
+    const l = step.link;
+    const leg = [...l.nearA, ...l.via, ...l.nearB];
+    legs.unshift([...(l.a === step.room ? leg : leg.reverse()), nav.spots[r]]);
     r = step.room;
   }
   return legs.flat();
+}
+
+/** How far a walk inside a room keeps from its walls (centre lines), where the room allows it. */
+const LEG_CLEAR = 0.4;
+/** Where an L-shaped room turns its corner: this far off both walls of the inside corner. */
+const CORNER_INSET = 0.55;
+
+function edgeDistance(room: Room, p: Pt): number {
+  let d = Infinity;
+  room.poly.forEach((a, i) => (d = Math.min(d, distToSegment(p, a, room.poly[(i + 1) % room.poly.length]))));
+  return d;
+}
+
+/** A straight walk from a to b stays inside the room and off its walls (as far as its ends do). */
+function legClear(room: Room, a: Pt, b: Pt): boolean {
+  const need = Math.min(LEG_CLEAR, edgeDistance(room, a), edgeDistance(room, b)) - 1e-6;
+  const steps = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1));
+  for (let i = 1; i < steps; i++) {
+    const p: Pt = [a[0] + ((b[0] - a[0]) * i) / steps, a[1] + ((b[1] - a[1]) * i) / steps];
+    if (!pointInPolygon(p, room.poly) || edgeDistance(room, p) < need) return false;
+  }
+  return true;
+}
+
+/** Unit normal to the left of p→q: into the room for a counter-clockwise outline. */
+function leftNormal(p: Pt, q: Pt): Pt {
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+  return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
+}
+
+/**
+ * Turning points for walking from a to b inside one room: none when the straight line is clear, else the
+ * shortest way round one of the room's inside corners (an L-shaped hall).
+ */
+function detour(room: Room, a: Pt, b: Pt): Pt[] {
+  if (legClear(room, a, b)) return [];
+  const n = room.poly.length;
+  let best: Pt | null = null;
+  let length = Infinity;
+  for (let i = 0; i < n; i++) {
+    const prev = room.poly[(i - 1 + n) % n];
+    const v = room.poly[i];
+    const next = room.poly[(i + 1) % n];
+    // Counter-clockwise outline: an inside (reflex) corner turns right.
+    if ((v[0] - prev[0]) * (next[1] - v[1]) - (v[1] - prev[1]) * (next[0] - v[0]) >= 0) continue;
+    const n1 = leftNormal(prev, v);
+    const n2 = leftNormal(v, next);
+    const c: Pt = [v[0] + (n1[0] + n2[0]) * CORNER_INSET, v[1] + (n1[1] + n2[1]) * CORNER_INSET];
+    if (!pointInPolygon(c, room.poly) || !legClear(room, a, c) || !legClear(room, c, b)) continue;
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]) + Math.hypot(b[0] - c[0], b[1] - c[1]);
+    if (len < length) {
+      length = len;
+      best = c;
+    }
+  }
+  return best ? [best] : [];
 }

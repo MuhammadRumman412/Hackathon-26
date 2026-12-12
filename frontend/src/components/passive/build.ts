@@ -161,7 +161,7 @@ export class BoxBatch {
   }
 }
 
-function addWall(batch: BoxBatch, w: Wall, doorsOpen: boolean) {
+function addWall(batch: BoxBatch, w: Wall, walkable: boolean) {
   const f = frameOf(w.a, w.b);
   const L = f.length;
   const H = w.height;
@@ -172,21 +172,69 @@ function addWall(batch: BoxBatch, w: Wall, doorsOpen: boolean) {
   const finish = w.exterior ? (w.finish ?? "plaster") : "interior";
   const cat = `${t >= 0.35 ? "mass" : "wall"}:${finish}`;
   const solid = (s0: number, s1: number, z0: number, z1: number) => batch.box(cat, f, s0, s1, -half, half, z0, z1);
-  const openings = [...w.openings].sort((p, q) => p.at - q.at);
-  let s = -ext;
-  for (const op of openings) {
-    const o0 = Math.max(0, op.at - op.width / 2);
-    const o1 = Math.min(L, op.at + op.width / 2);
-    const sill = Math.max(0, op.sill);
-    const head = Math.min(H, op.head);
-    if (o1 - o0 < 0.05 || head - sill < 0.05) continue;
-    if (o0 > s) solid(s, o0, 0, H);
-    if (sill > 0) solid(Math.max(o0, s), o1, 0, sill);
-    if (head < H) solid(Math.max(o0, s), o1, head, H);
-    fillOpening(batch, f, op.kind, Math.max(o0, s), o1, sill, head, t, w.exterior, doorsOpen);
-    s = Math.max(s, o1);
+  const openings = w.openings
+    .map((op) => ({ ...op, o0: Math.max(0, op.at - op.width / 2), o1: Math.min(L, op.at + op.width / 2), sill: Math.max(0, op.sill), head: Math.min(H, op.head) }))
+    .filter((op) => op.o1 - op.o0 >= 0.05 && op.head - op.sill >= 0.05);
+  // Openings can share a stretch of wall at different heights (a door under a clerestory), so build the wall
+  // in columns between opening edges, each one solid around whatever openings cross it.
+  const edges = [...new Set([-ext, L + ext, ...openings.flatMap((op) => [op.o0, op.o1])])].sort((p, q) => p - q);
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const [s0, s1] = [edges[i], edges[i + 1]];
+    if (s1 - s0 < 1e-4) continue;
+    const mid = (s0 + s1) / 2;
+    let z = 0;
+    for (const op of openings.filter((o) => o.o0 <= mid && mid <= o.o1).sort((p, q) => p.sill - q.sill)) {
+      if (op.sill > z) solid(s0, s1, z, op.sill);
+      z = Math.max(z, op.head);
+    }
+    if (z < H) solid(s0, s1, z, H);
   }
-  if (L + ext > s) solid(s, L + ext, 0, H);
+  for (const op of openings) {
+    if (op.kind === "door" && w.exterior && walkable) foldBack(batch, f, op, openings, -ext, L + ext, half);
+    else fillOpening(batch, f, op.kind, op.o0, op.o1, op.sill, op.head, t, w.exterior);
+  }
+}
+
+/** Doors this wide or wider are drawn as double doors when folded open. */
+const DOUBLE_DOOR = 1.2;
+
+/** An opening placed on its wall: `o0`..`o1` along it, `sill`..`head` up. */
+interface Placed {
+  kind: string;
+  o0: number;
+  o1: number;
+  sill: number;
+  head: number;
+}
+
+/**
+ * An open outside door, folded back flat against the inside face of the wall beside its opening, so it
+ * never stands in a walking path. Wide doors are double doors, a leaf folded to each side; a single leaf
+ * folds to the side with the most bare wall, never over another doorway or past the wall's end (a folded
+ * leaf may cover part of a window next to it from the inside, like a real one does).
+ */
+function foldBack(
+  batch: BoxBatch,
+  f: Frame,
+  door: Placed,
+  openings: Placed[],
+  start: number,
+  end: number,
+  half: number,
+) {
+  const w = door.o1 - door.o0;
+  const leaf = (s0: number, s1: number) => batch.box("door", f, s0, s1, -half - 0.06, -half - 0.01, 0, door.head - 0.02);
+  if (w >= DOUBLE_DOOR) {
+    leaf(door.o0 - w / 2 + 0.02, door.o0);
+    leaf(door.o1, door.o1 + w / 2 - 0.02);
+    return;
+  }
+  const cover = (s0: number, s1: number, o: { o0: number; o1: number }) => Math.max(0, Math.min(s1, o.o1) - Math.max(s0, o.o0));
+  const blocked = (s0: number, s1: number) =>
+    10 * (Math.max(0, start - s0) + Math.max(0, s1 - end)) +
+    openings.reduce((sum, o) => (o.sill < door.head && o !== door ? sum + cover(s0, s1, o) * (o.kind === "door" ? 10 : 1) : sum), 0);
+  if (blocked(door.o0 - w, door.o0) <= blocked(door.o1, door.o1 + w)) leaf(door.o0 - w + 0.02, door.o0);
+  else leaf(door.o1, door.o1 + w - 0.02);
 }
 
 function frameAround(batch: BoxBatch, f: Frame, s0: number, s1: number, z0: number, z1: number, t: number) {
@@ -207,7 +255,6 @@ function fillOpening(
   z1: number,
   t: number,
   exterior: boolean,
-  doorsOpen: boolean,
 ) {
   switch (kind) {
     case "window":
@@ -224,9 +271,8 @@ function fillOpening(
       return;
     }
     case "door":
-      // Inside doorways stay open; outside doors are dark timber leaves, shut, or swung in against the hinge side.
-      if (exterior && doorsOpen) batch.box("door", { p: [f.p[0] + f.u[0] * s0, f.p[1] + f.u[1] * s0], u: [-f.u[1], f.u[0]] }, 0.04, s1 - s0 - 0.04, -0.03, 0.03, z0, z1 - 0.02);
-      else if (exterior) batch.box("door", f, s0 + 0.02, s1 - 0.02, -0.03, 0.03, z0, z1 - 0.02);
+      // Inside doorways stay open; outside doors are dark timber leaves.
+      if (exterior) batch.box("door", f, s0 + 0.02, s1 - 0.02, -0.03, 0.03, z0, z1 - 0.02);
       return;
     case "jaali":
       frameAround(batch, f, s0, s1, z0, z1, t);
@@ -349,17 +395,26 @@ function addLeaves(batch: BoxBatch, f: Frame, s0: number, s1: number, o0: number
   }
 }
 
-function addTower(batch: BoxBatch, ft: Feature, design: PassiveDesign) {
+/** Underside of the lowest roof over a point (where a shaft opens into the room), or 0 outdoors. */
+function ceilingAt(at: Pt, design: PassiveDesign): number {
+  const over = design.roofs.filter((r) => pointInPolygon(at, r.poly)).map((r) => r.height - SLAB_T * 2.5);
+  return over.length ? Math.min(...over) : 0;
+}
+
+function addTower(batch: BoxBatch, ft: Feature, design: PassiveDesign, walkable: boolean) {
   const [w, d] = ft.size ?? [1.4, 1.4];
   const top = ft.height ?? maxRoofHeight(design) + 2.4;
   const f = facingFrame(ft.at, ft.facing ?? 0);
   const hw = w / 2;
   const hd = d / 2;
   const T = 0.12;
+  // Walking through the house, a shaft inside it opens at the ceiling instead of standing in the room.
+  const foot = walkable ? ceilingAt(ft.at, design) : 0;
+  if (foot > 0) batch.box("frame", f, -hw, hw, -hd, hd, foot - 0.03, foot);
   if (ft.kind === "windcatcher") {
     const mouth = Math.min(1.6, top * 0.3);
     const base = top - 0.25 - mouth;
-    batch.box("tower", f, -hw, hw, -hd, hd, 0, base);
+    batch.box("tower", f, -hw, hw, -hd, hd, foot, base);
     batch.box("tower", f, -hw, hw, -hd, -hd + T, base, top - 0.25);
     batch.box("tower", f, -hw, -hw + T, -hd, hd, base, top - 0.25);
     batch.box("tower", f, hw - T, hw, -hd, hd, base, top - 0.25);
@@ -371,7 +426,7 @@ function addTower(batch: BoxBatch, ft: Feature, design: PassiveDesign) {
   }
   // Solar chimney: dark shaft, glazed on its sun face, cap raised on posts so hot air leaves.
   const capGap = 0.55;
-  batch.box("chimney", f, -hw, hw, -hd, hd, 0, top - capGap - 0.2);
+  batch.box("chimney", f, -hw, hw, -hd, hd, foot, top - capGap - 0.2);
   batch.box("glass", f, -hw + 0.1, hw - 0.1, hd, hd + 0.03, Math.max(0.5, top * 0.35), top - capGap - 0.35);
   for (const [sx, sy] of [
     [-1, -1],
@@ -434,14 +489,17 @@ export function maxRoofHeight(design: PassiveDesign): number {
   return h || 3.2;
 }
 
-/** Walls, openings, shades and the box-built features, merged by material. `doorsOpen` swings the outside doors in. */
-export function buildBoxes(design: PassiveDesign, inside: boolean, leafy: number, doorsOpen = false) {
+/**
+ * Walls, openings, shades and the box-built features, merged by material. `walkable` is for the walkthrough:
+ * outside doors folded open, and shafts inside the house opening at the ceiling.
+ */
+export function buildBoxes(design: PassiveDesign, inside: boolean, leafy: number, walkable = false) {
   const batch = new BoxBatch(inside);
   const rand = seeded(design.walls.length * 7919 + design.rooms.length * 104729);
-  for (const w of design.walls) addWall(batch, w, doorsOpen);
+  for (const w of design.walls) addWall(batch, w, walkable);
   for (const s of design.shades) addShade(batch, design, s, leafy, rand);
   for (const ft of design.features) {
-    if (ft.kind === "windcatcher" || ft.kind === "solar-chimney") addTower(batch, ft, design);
+    if (ft.kind === "windcatcher" || ft.kind === "solar-chimney") addTower(batch, ft, design, walkable);
     else if (ft.kind === "trellis-vines") addTrellis(batch, ft, leafy, rand);
     // Panels would only clutter the plan with the roof off.
     else if (ft.kind === "solar-panels" && !inside) addPanels(batch, ft, design);

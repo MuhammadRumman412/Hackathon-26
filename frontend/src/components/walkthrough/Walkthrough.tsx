@@ -17,7 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html, useCursor } from "@react-three/drei";
-import { AdditiveBlending, CatmullRomCurve3, Color, MathUtils, Vector3, type MeshBasicMaterial, type PerspectiveCamera } from "three";
+import { AdditiveBlending, Color, MathUtils, Vector3, type CurvePath, type MeshBasicMaterial, type PerspectiveCamera } from "three";
 import { usePrefersReducedMotion } from "../house3d/HouseScene";
 import { radialTexture } from "../house3d/radial";
 import { DAY_OF_YEAR, SEASON_LABEL, formatHour, solarPosition, sunVector, type Season, type SunPosition } from "../house3d/sun";
@@ -26,6 +26,7 @@ import { HouseModel } from "../passive/PassiveScene";
 import type { PassiveDesign, Pt } from "../passive/types";
 import { Furniture } from "./Furniture";
 import { bestHeading, buildNav, roomAt, route, viewDepth, type Nav } from "./nav";
+import { walkPath } from "./path";
 
 const EYE = 1.55;
 const WALK_SPEED = 1.7; // m/s
@@ -42,6 +43,10 @@ const EDGE_TURN = 1.3; // rad/s at the very edge
 /** The page viewer's lens, so the start matches it; inside, a wider one, like standing in a room. */
 const FOV = 38;
 const INSIDE_FOV = 62;
+/** Corners indoors turn tight (they sit next to doors); up in the air on the fly-in they sweep wide. */
+const cornerRadius = (corner: Vector3) => (corner.y > EYE + 0.5 ? 3 : 0.5);
+/** Raycasts (clicks, hovers) only look at this layer: the invisible walk-here discs. */
+const HIT_LAYER = 1;
 const GLOW_STOPS: [number, number][] = [
   [0, 1],
   [0.15, 0.7],
@@ -71,7 +76,7 @@ class Rig {
   pitch = 0;
   look = { x: 0, y: 0, tx: 0, ty: 0 };
   pointer: "mouse" | "touch" = "mouse";
-  curve: CatmullRomCurve3 | null = null;
+  curve: CurvePath<Vector3> | null = null;
   duration = 1;
   elapsed = 0;
   focus: Focus | null = null;
@@ -95,7 +100,7 @@ class Rig {
       opts.onDone?.();
       return;
     }
-    this.curve = new CatmullRomCurve3(pts, false, "centripetal", 0.5);
+    this.curve = walkPath(pts, cornerRadius);
     this.duration = Math.max(0.6, seconds);
     this.elapsed = 0;
     this.focus = opts.focus ?? null;
@@ -309,6 +314,7 @@ function Hotspots({ design, nav, room, onWalk, animate, enabled }: { design: Pas
             </mesh>
             <mesh
               rotation={[-Math.PI / 2, 0, 0]}
+              layers={HIT_LAYER}
               onClick={(e) => {
                 e.stopPropagation();
                 if (seen.current[k]) onWalk(i);
@@ -409,6 +415,8 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
   const rigRef = useRef(new Rig(outside, center));
   const mapDot = useRef<SVGGElement>(null);
   const exitButton = useRef<HTMLButtonElement>(null);
+  /** Set once leaving starts, so a fly-in still waiting to start never runs. */
+  const leaving = useRef(false);
   const [phase, setPhase] = useState<Phase>("opening");
   const [rect, setRect] = useState(() => from());
   // Without motion (or without a box to grow from) the house opens full screen at once.
@@ -456,6 +464,8 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
   }, [design, nav]);
 
   const flyIn = useCallback(() => {
+    // Esc during the opening grow: the house is already closing.
+    if (leaving.current) return;
     setPhase("flying-in");
     rigRef.current.follow(entryPath, reducedMotion ? 0.01 : FLY_SECONDS, {
       // From the page's view of the house, turn to face the door on the way down, then look ahead once through it.
@@ -499,14 +509,32 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
     };
   }, []);
 
+  /** A walk or exit asked for while already walking waits for this walk to arrive, so no path starts mid-door. */
+  const queued = useRef<{ kind: "walk"; room: number } | { kind: "exit" } | null>(null);
+  const actions = useRef<{ walkTo: (room: number) => void; exit: () => void }>({ walkTo: () => {}, exit: () => {} });
+  const runQueued = useCallback(() => {
+    const q = queued.current;
+    queued.current = null;
+    if (q?.kind === "exit") actions.current.exit();
+    else if (q) actions.current.walkTo(q.room);
+  }, []);
+  const arrive = useCallback(() => {
+    faceInto();
+    runQueued();
+  }, [faceInto, runQueued]);
+
   const walkTo = useCallback(
     (target: number) => {
       if (phase !== "inside") return;
       const rig = rigRef.current;
+      if (rig.moving) {
+        queued.current = { kind: "walk", room: target };
+        return;
+      }
       const current = roomAt(design, [rig.pos.x, -rig.pos.z]);
       const start = current >= 0 ? current : room;
       if (target === start) {
-        rig.follow([scene(nav.spots[target])], 0.8);
+        rig.follow([scene(nav.spots[target])], 0.8, { onDone: arrive });
         return;
       }
       const pts = route(nav, start, target).map((p) => scene(p));
@@ -514,13 +542,21 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
       let length = rig.pos.distanceTo(pts[0]);
       for (let i = 1; i < pts.length; i++) length += pts[i].distanceTo(pts[i - 1]);
       setHint(false);
-      rig.follow(pts, reducedMotion ? 0.01 : length / WALK_SPEED, { onDone: faceInto });
+      rig.follow(pts, reducedMotion ? 0.01 : length / WALK_SPEED, { onDone: arrive });
     },
-    [phase, design, room, nav, reducedMotion, faceInto],
+    [phase, design, room, nav, reducedMotion, arrive],
   );
 
   const exit = useCallback(() => {
     if (phase === "flying-out" || phase === "closing") return;
+    const rig = rigRef.current;
+    const current = roomAt(design, [rig.pos.x, -rig.pos.z]);
+    // Mid-walk, or already through the front door on the way in: leave once standing still.
+    if (rig.moving && (phase === "inside" || current >= 0)) {
+      queued.current = { kind: "exit" };
+      return;
+    }
+    leaving.current = true;
     const finish = () => {
       setPhase("closing");
       setRect(from());
@@ -532,10 +568,9 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
       return;
     }
     setPhase("flying-out");
-    const rig = rigRef.current;
-    const current = roomAt(design, [rig.pos.x, -rig.pos.z]);
-    const back = nav.entry ? route(nav, current >= 0 ? current : room, nav.entry.room).map((p) => scene(p)) : [];
-    const out = [...entryPath].reverse().slice(1);
+    // Still outside on the way in: just fly back up the way we came.
+    const back = current < 0 ? [] : nav.entry ? route(nav, current, nav.entry.room).map((p) => scene(p)) : [];
+    const out = current < 0 ? [] : [...entryPath].reverse().slice(1);
     rig.follow([...back, ...out, outside], FLY_SECONDS * 0.85, {
       fov: [INSIDE_FOV, FOV],
       focus: (u, p) => {
@@ -544,7 +579,15 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
       },
       onDone: finish,
     });
-  }, [phase, from, onClose, season, hour, reducedMotion, design, nav, room, entryPath, outside, center]);
+  }, [phase, from, onClose, season, hour, reducedMotion, design, nav, entryPath, outside, center]);
+
+  useEffect(() => {
+    actions.current = { walkTo, exit };
+  });
+  // Something asked for during the fly-in runs once inside.
+  useEffect(() => {
+    if (phase === "inside") runQueued();
+  }, [phase, runQueued]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -606,9 +649,8 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
         onPointerUp={() => (drag.current = null)}
         onPointerCancel={() => (drag.current = null)}
         onPointerLeave={(e) => {
-          if (e.pointerType === "mouse") {
-            rigRef.current.look.tx *= 0.6;
-          }
+          // Over the HUD the view holds still: no edge turning while reaching for a button or the plan.
+          if (e.pointerType === "mouse") rigRef.current.look.tx = MathUtils.clamp(rigRef.current.look.tx, -EDGE, EDGE);
         }}
       >
         <Canvas
@@ -617,11 +659,13 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
           dpr={[1, 1.5]}
           camera={{ position: outside.toArray(), fov: FOV, near: 0.1, far: 400 }}
           gl={{ antialias: true }}
+          // Clicks only test the walk-here spots, not every wall and chair: cheaper, and nothing blocks them.
+          onCreated={({ raycaster }) => raycaster.layers.set(HIT_LAYER)}
           aria-hidden="true"
         >
           <WalkSun position={sun} extent={bounds.all + 3} />
           <Ground />
-          <HouseModel design={design} view="outside" season={season} flows={[]} highlight={null} animateAir={false} doorsOpen />
+          <HouseModel design={design} view="outside" season={season} flows={[]} highlight={null} animateAir={false} walkable />
           <Furniture design={design} clear={nav.clear} seed={seed} summer={season === "june"} lightsOn={!sunUp} animate={!reducedMotion} />
           <Hotspots design={design} nav={nav} room={room} onWalk={walkTo} animate={!reducedMotion} enabled={phase === "inside"} />
           <Director rigRef={rigRef} phase={phase} onRoom={setRoom} design={design} mapDot={mapDot} />
