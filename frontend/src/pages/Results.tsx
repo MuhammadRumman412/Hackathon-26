@@ -11,6 +11,7 @@ import { GeminiSpark } from "../components/Gemini";
 import { House3D } from "../components/house3d/House3DLazy";
 import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
+import { SavePlan } from "../components/SavePlan";
 import { useChatLink } from "../lib/chatLink";
 import { designChanges, designSummary, hasOverhang, isInsulated } from "../lib/design";
 import { formatKwh, formatPct, formatPkr, formatRate, formatYears } from "../lib/format";
@@ -146,7 +147,20 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
 
   return (
     <div className="reveal mt-6 space-y-14">
-      <BillHero card={shown} tariff={tariff} revision={editing ? revision.data : undefined} onReset={() => setEdit(null)} />
+      <div className="space-y-3">
+        <SavePlan
+          key={params.toString()}
+          snapshot={{
+            query: params.toString(),
+            city: cityName(request.station),
+            budget_pkr: request.budget_pkr,
+            design_key: shown.design_key,
+            monthly_bill_pkr: Math.round(shown.annual_bill_pkr_ASSUMPTION / 12),
+            saving_pct: shown.saving_pct_SIMULATED,
+          }}
+        />
+        <BillHero card={shown} tariff={tariff} revision={editing ? revision.data : undefined} onReset={() => setEdit(null)} />
+      </div>
 
       <section aria-label="Your electricity price" className="-mt-8 space-y-3">
         <p className="text-sm text-ink-soft">

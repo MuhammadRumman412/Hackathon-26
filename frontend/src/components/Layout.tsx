@@ -113,9 +113,14 @@ export function Layout() {
               assistant by Google Gemini.
             </p>
           </div>
-          <Link to="/about-the-science" className="text-sm font-semibold text-shade underline underline-offset-2 sm:hidden">
-            How we calculate
-          </Link>
+          <div className="flex gap-5 text-sm font-semibold text-shade">
+            <Link to="/plans" className="underline underline-offset-2">
+              My saved plans
+            </Link>
+            <Link to="/about-the-science" className="underline underline-offset-2 sm:hidden">
+              How we calculate
+            </Link>
+          </div>
         </div>
       </footer>
       {pathname !== "/chat" && <AskGeminiButton to={chatLink ?? undefined} />}

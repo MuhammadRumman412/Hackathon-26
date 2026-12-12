@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Climate Plot: saved plans (shareable by link) and chats (private to the browser that started them).
+// Every visitor signs in anonymously; `owner` is that anonymous user's id.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // A saved plan is a snapshot: anyone with its link can open it, only its owner can list theirs,
+    // and nobody can change it afterwards.
+    match /plans/{planId} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(
+             ['owner', 'createdAt', 'query', 'city', 'budget_pkr', 'design_key', 'monthly_bill_pkr', 'saving_pct'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.query is string && request.resource.data.query.size() < 400
+        && request.resource.data.city is string && request.resource.data.city.size() < 40
+        && request.resource.data.budget_pkr is number
+        && request.resource.data.design_key is string && request.resource.data.design_key.size() < 20
+        && request.resource.data.monthly_bill_pkr is number
+        && request.resource.data.saving_pct is number;
+      allow update, delete: if false;
+    }
+
+    // A chat belongs to the browser that started it.
+    match /chats/{chatId} {
+      allow get: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.owner == request.auth.uid && validChat();
+      allow update: if request.auth != null
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == resource.data.owner
+        && validChat();
+      allow list, delete: if false;
+    }
+
+    function validChat() {
+      return request.resource.data.keys().hasOnly(['owner', 'updatedAt', 'locale', 'plan', 'messages'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.messages is list
+        && request.resource.data.messages.size() <= 60;
+    }
+  }
+}

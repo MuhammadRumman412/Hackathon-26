@@ -1,11 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { chat } from "../api/client";
 import type { ChatPlan, ChatResponse, ChatTurn, DesignChange, NeedField } from "../api/types";
 import { GeminiSpark } from "../components/Gemini";
 import { Label } from "../components/Label";
 import { designChanges, designSummary, optionsFromKey } from "../lib/design";
+import { loadChat, saveChat } from "../lib/firebase";
 import { formatPct, formatPkr } from "../lib/format";
 import { chatPlanFromQuery, requestToQuery } from "../lib/plan";
 import { BEHAVIOURS, cityName, FACINGS, STATIONS, WINDOW_SIZES } from "../lib/vocab";
@@ -40,21 +41,54 @@ const TOOL_NAMES: Record<string, string> = {
   compare_facings: "facing comparison",
 };
 
+// The chat this browser is in the middle of; it's saved in Firestore and reopened on the next visit.
+const CHAT_KEY = "climateplot.chat";
+
 export function Chat() {
   const [params] = useSearchParams();
   const [startPlan] = useState(() => chatPlanFromQuery(params));
+  // A chat opened from a results page starts fresh on that plan; otherwise the last chat comes back.
+  const [resumeId] = useState(() => (startPlan ? null : localStorage.getItem(CHAT_KEY)));
+  const [chatId, setChatId] = useState(() => resumeId ?? crypto.randomUUID());
+  const [restoring, setRestoring] = useState(resumeId !== null);
+  const [storeNote, setStoreNote] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [plan, setPlan] = useState<ChatPlan | null>(startPlan);
   const [locale, setLocale] = useState<"en" | "ur">("en");
   const [draft, setDraft] = useState("");
+
+  useEffect(() => {
+    if (!resumeId) return;
+    let live = true;
+    loadChat<Message>(resumeId)
+      .then((saved) => {
+        if (!live || !saved) return;
+        setMessages(saved.messages);
+        setPlan(saved.plan);
+        setLocale(saved.locale);
+      })
+      .catch(() => live && setStoreNote("Your last chat couldn't be loaded."))
+      .finally(() => live && setRestoring(false));
+    return () => {
+      live = false;
+    };
+  }, [resumeId]);
+
   const send = useMutation({
-    mutationFn: ({ message, history }: { message: string; history: ChatTurn[] }) =>
+    mutationFn: ({ message, history }: { message: string; history: ChatTurn[]; before: Message[] }) =>
       chat({ session_id: sessionId, message, locale, history, plan }),
-    onSuccess: (response) => {
+    onSuccess: (response, { message, before }) => {
+      const next: Message[] = [...before, { role: "user", text: message }, { role: "assistant", response }];
       setSessionId(response.session_id);
       setPlan(response.plan);
-      setMessages((m) => [...m, { role: "assistant", response }]);
+      setMessages(next);
+      saveChat(chatId, { locale, plan: response.plan, messages: next })
+        .then(() => {
+          localStorage.setItem(CHAT_KEY, chatId);
+          setStoreNote(null);
+        })
+        .catch(() => setStoreNote("This chat couldn't be saved, so it won't be here next time."));
     },
   });
 
@@ -67,7 +101,17 @@ export function Chat() {
     );
     setMessages((m) => [...m, { role: "user", text: message }]);
     setDraft("");
-    send.mutate({ message, history });
+    send.mutate({ message, history, before: messages });
+  };
+
+  const newChat = () => {
+    send.reset();
+    setMessages([]);
+    setPlan(startPlan);
+    setSessionId(null);
+    setChatId(crypto.randomUUID());
+    setStoreNote(null);
+    localStorage.removeItem(CHAT_KEY);
   };
 
   const last = messages.at(-1);
@@ -98,6 +142,16 @@ export function Chat() {
         Write in English, Urdu or Roman Urdu. The assistant runs the same calculations as the planner, and every
         number in its reply is checked against them.
       </p>
+      {(messages.length > 0 || storeNote) && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          {messages.length > 0 && (
+            <button type="button" onClick={newChat} className="font-semibold text-shade underline underline-offset-2">
+              Start a new chat
+            </button>
+          )}
+          {storeNote && <span className="text-alert">{storeNote}</span>}
+        </div>
+      )}
 
       {startPlan && (
         <p className="mt-4 rounded-md border border-line bg-paper px-4 py-3 text-sm">
@@ -107,7 +161,8 @@ export function Chat() {
       )}
 
       <ol className="mt-8 space-y-5" aria-live="polite">
-        {messages.length === 0 && (
+        {restoring && <li className="text-ink-soft">Opening your last chat…</li>}
+        {!restoring && messages.length === 0 && (
           <li className="space-y-2">
             <p className="text-sm text-ink-soft">Try one of these:</p>
             {(startPlan ? PLAN_EXAMPLES : EXAMPLES).map((ex) => (

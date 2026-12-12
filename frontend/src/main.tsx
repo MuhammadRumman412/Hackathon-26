@@ -10,6 +10,7 @@ import { Chat } from "./pages/Chat";
 import { Landing } from "./pages/Landing";
 import { Plan } from "./pages/Plan";
 import { Results } from "./pages/Results";
+import { MyPlans, SharedPlan } from "./pages/SavedPlans";
 
 const router = createBrowserRouter([
   {
@@ -20,6 +21,8 @@ const router = createBrowserRouter([
       { path: "/results", element: <Results /> },
       { path: "/chat", element: <Chat /> },
       { path: "/about-the-science", element: <AboutScience /> },
+      { path: "/plans", element: <MyPlans /> },
+      { path: "/s/:id", element: <SharedPlan /> },
       {
         path: "*",
         element: (
