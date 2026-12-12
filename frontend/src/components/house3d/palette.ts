@@ -5,7 +5,12 @@ export const COLORS = {
   roof: "#b9bcb0",
   ground: "#22302b",
   glass: "#4d7398",
-  dark: "#121a20", // overhang, parapet, door, window frames
+  dark: "#121a20", // window and door frames, tank stand
+  trim: "#ece6d8", // cornice, sills, sunshades, coping: a shade lighter than the walls
+  plinth: "#8f8a7c", // stone skirting and steps
+  door: "#6e4b33", // wooden doors
+  tank: "#2c3338", // rooftop water tank
+  roofTile: "#c9bfae", // light terrace tiles laid over roof insulation
   insulation: "#dcb862",
   sun: "#e2b45a",
   compass: "#8796a0",

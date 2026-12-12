@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { DEPTH, HEIGHT, PARAPET_H, WIDTH } from "./HouseModel";
+import { DEPTH, HEIGHT, PARAPET_H, ROOF_KEEP_OUT, WIDTH } from "./HouseModel";
 import { COLORS } from "./palette";
 
 // Rooftop solar drawn in the WORLD frame (+Z is south, +X east): the panels face true south at a 20° tilt
@@ -50,6 +50,15 @@ function span(outline: Pt[], z: number): [number, number] | null {
 function layout(rotation: number, count: number): Pt[] {
   const outline = roofOutline(rotation);
   const zs = outline.map(([, z]) => z);
+  const c = Math.cos(rotation);
+  const s = Math.sin(rotation);
+  // The stair room, grown by about one module so no panel overlaps it at any house rotation.
+  const k = ROOF_KEEP_OUT;
+  const clearOfStairs = ([x, z]: Pt) => {
+    const lx = x * c - z * s;
+    const lz = x * s + z * c;
+    return lx < k.x0 - 1 || lx > k.x1 + 1 || lz < k.z0 - 1 || lz > k.z1 + 1;
+  };
   const out: Pt[] = [];
   for (let z0 = Math.min(...zs); z0 + ROW_DEPTH <= Math.max(...zs) && out.length < count; z0 += ROW_DEPTH + ROW_GAP) {
     // A convex outline holds the whole row's depth where it holds both of its edges.
@@ -58,9 +67,13 @@ function layout(rotation: number, count: number): Pt[] {
     if (!a || !b) continue;
     const lo = Math.max(a[0], b[0]);
     const hi = Math.min(a[1], b[1]);
-    const n = Math.min(count - out.length, Math.floor((hi - lo) / MODULE_W));
-    const start = (lo + hi) / 2 - (n * MODULE_W) / 2 + MODULE_W / 2;
-    for (let i = 0; i < n; i++) out.push([start + i * MODULE_W, z0 + ROW_DEPTH / 2]);
+    const slots = Math.floor((hi - lo) / MODULE_W);
+    const start = (lo + hi) / 2 - (slots * MODULE_W) / 2 + MODULE_W / 2;
+    const free = Array.from({ length: slots }, (_, i): Pt => [start + i * MODULE_W, z0 + ROW_DEPTH / 2]).filter(clearOfStairs);
+    // A part-filled row sits in the middle of the free slots.
+    const need = Math.min(count - out.length, free.length);
+    const skip = Math.floor((free.length - need) / 2);
+    out.push(...free.slice(skip, skip + need));
   }
   return out;
 }
