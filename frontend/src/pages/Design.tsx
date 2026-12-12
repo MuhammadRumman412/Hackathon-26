@@ -129,7 +129,7 @@ export function Design() {
             description={`3D model of the ${design.name.toLowerCase()} for ${STATIONS.find((s) => s.key === city)?.city}: ${design.idea}`}
           />
           <p className="mt-3 text-sm text-ink-soft">
-            Drag to turn it. Move the time and switch between 21 June and 21 December to watch where the sun gets in.
+            Drag to turn it. Move the time and switch between 21 June and 21 December to watch where the sun gets in, or enter the house to walk through its rooms.
           </p>
         </div>
 

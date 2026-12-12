@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
 import {
@@ -23,6 +23,7 @@ import { Compass, GROUND_RADIUS } from "../house3d/Compass";
 import { Sun, SunPath, usePrefersReducedMotion } from "../house3d/HouseScene";
 import { COLORS } from "../house3d/palette";
 import { DAY_OF_YEAR, SEASON_LABEL, formatHour, solarPosition, sunVector, type Season, type SunPosition } from "../house3d/sun";
+import { loadWalkthrough } from "../../lib/chunks";
 import {
   BoxBatch,
   CUT,
@@ -41,7 +42,10 @@ import {
 import type { Airflow, Feature, PassiveDesign, Pt, Reason, Roof, Room, RoomKind } from "./types";
 
 export type PassiveView = "outside" | "inside";
+
 export type HighlightPart = Reason["part"];
+
+const Walkthrough = lazy(loadWalkthrough);
 
 const MIN_HOUR = 5;
 const MAX_HOUR = 19;
@@ -693,13 +697,14 @@ function CameraRig({ view, bearing }: { view: PassiveView; bearing: number }) {
   return null;
 }
 
-function HouseModel({
+export function HouseModel({
   design,
   view,
   season,
   flows,
   highlight,
   animateAir,
+  doorsOpen = false,
 }: {
   design: PassiveDesign;
   view: PassiveView;
@@ -708,10 +713,12 @@ function HouseModel({
   flows: Airflow[];
   highlight: HighlightPart | null;
   animateAir: boolean;
+  /** Swing the outside doors open (the walkthrough walks in through them). */
+  doorsOpen?: boolean;
 }) {
   const inside = view === "inside";
   const leafy = season === "june" ? 0.85 : 0.22;
-  const { batches, jaalis } = useMemo(() => buildBoxes(design, inside, leafy), [design, inside, leafy]);
+  const { batches, jaalis } = useMemo(() => buildBoxes(design, inside, leafy, doorsOpen), [design, inside, leafy, doorsOpen]);
   useEffect(() => () => batches.forEach((b) => b.geometry.dispose()), [batches]);
   const jaaliTexture = useMemo(() => patternTexture("jaali"), []);
   const tiles = useMemo(() => {
@@ -835,7 +842,10 @@ export default function PassiveScene({
   const [hour, setHour] = useState(defaultHour);
   const [season, setSeason] = useState<Season>(defaultSeason);
   const [playing, setPlaying] = useState(false);
-  const animating = playing && !reducedMotion;
+  const [walking, setWalking] = useState(false);
+  const viewBox = useRef<HTMLDivElement>(null);
+  const enterButton = useRef<HTMLButtonElement>(null);
+  const animating = playing && !reducedMotion && !walking;
 
   useEffect(() => {
     if (!animating) return;
@@ -882,13 +892,13 @@ export default function PassiveScene({
   return (
     <div className="flex w-full flex-col">
       {/* isolate: the room labels stack inside the canvas, never over the page's floating UI. */}
-      <div className={`relative isolate w-full ${canvasClassName}`} aria-hidden="true">
+      <div ref={viewBox} className={`relative isolate w-full ${canvasClassName}`}>
         {/* data-lenis-prevent-wheel: the wheel zooms the house here instead of also scrolling the page. */}
-        <div className="fade-edges absolute inset-0" data-lenis-prevent-wheel>
+        <div className="fade-edges absolute inset-0" data-lenis-prevent-wheel aria-hidden="true">
           <Canvas
             shadows="percentage"
             flat
-            frameloop={flows.length > 0 && !reducedMotion ? "always" : "demand"}
+            frameloop={walking ? "never" : flows.length > 0 && !reducedMotion ? "always" : "demand"}
             dpr={[1, 2]}
             camera={{ position: [0, 20, 25], fov: 38, near: 0.5, far: 200 }}
             gl={{ antialias: true, alpha: true }}
@@ -919,7 +929,37 @@ export default function PassiveScene({
             <CameraRig view={view} bearing={cameraBearing} />
           </Canvas>
         </div>
+        <button
+          ref={enterButton}
+          type="button"
+          onClick={() => {
+            stop();
+            setWalking(true);
+          }}
+          className="absolute bottom-4 left-1/2 z-10 inline-flex min-h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-sun px-5 font-bold text-plaster shadow-[0_0_28px_rgba(226,180,90,0.5)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun"
+        >
+          <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8}>
+            <path d="M4 17V3h9v14M13 5l3 1v11H2M10 10.5v.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Enter the house
+        </button>
       </div>
+      {walking && (
+        <Suspense fallback={null}>
+          <Walkthrough
+            design={design}
+            season={season}
+            hour={hour}
+            from={() => viewBox.current?.getBoundingClientRect() ?? null}
+            onClose={(state) => {
+              setSeason(state.season);
+              setHour(state.hour);
+              setWalking(false);
+              enterButton.current?.focus({ preventScroll: true });
+            }}
+          />
+        </Suspense>
+      )}
 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-3 py-3 text-sm text-ink">
         <div className="min-w-[13rem] flex-1">

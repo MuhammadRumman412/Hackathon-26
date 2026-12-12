@@ -161,7 +161,7 @@ export class BoxBatch {
   }
 }
 
-function addWall(batch: BoxBatch, w: Wall) {
+function addWall(batch: BoxBatch, w: Wall, doorsOpen: boolean) {
   const f = frameOf(w.a, w.b);
   const L = f.length;
   const H = w.height;
@@ -183,7 +183,7 @@ function addWall(batch: BoxBatch, w: Wall) {
     if (o0 > s) solid(s, o0, 0, H);
     if (sill > 0) solid(Math.max(o0, s), o1, 0, sill);
     if (head < H) solid(Math.max(o0, s), o1, head, H);
-    fillOpening(batch, f, op.kind, Math.max(o0, s), o1, sill, head, t, w.exterior);
+    fillOpening(batch, f, op.kind, Math.max(o0, s), o1, sill, head, t, w.exterior, doorsOpen);
     s = Math.max(s, o1);
   }
   if (L + ext > s) solid(s, L + ext, 0, H);
@@ -207,6 +207,7 @@ function fillOpening(
   z1: number,
   t: number,
   exterior: boolean,
+  doorsOpen: boolean,
 ) {
   switch (kind) {
     case "window":
@@ -223,8 +224,9 @@ function fillOpening(
       return;
     }
     case "door":
-      // Inside doorways stay open; outside doors are dark timber leaves.
-      if (exterior) batch.box("door", f, s0 + 0.02, s1 - 0.02, -0.03, 0.03, z0, z1 - 0.02);
+      // Inside doorways stay open; outside doors are dark timber leaves, shut, or swung in against the hinge side.
+      if (exterior && doorsOpen) batch.box("door", { p: [f.p[0] + f.u[0] * s0, f.p[1] + f.u[1] * s0], u: [-f.u[1], f.u[0]] }, 0.04, s1 - s0 - 0.04, -0.03, 0.03, z0, z1 - 0.02);
+      else if (exterior) batch.box("door", f, s0 + 0.02, s1 - 0.02, -0.03, 0.03, z0, z1 - 0.02);
       return;
     case "jaali":
       frameAround(batch, f, s0, s1, z0, z1, t);
@@ -432,11 +434,11 @@ export function maxRoofHeight(design: PassiveDesign): number {
   return h || 3.2;
 }
 
-/** Walls, openings, shades and the box-built features, merged by material. */
-export function buildBoxes(design: PassiveDesign, inside: boolean, leafy: number) {
+/** Walls, openings, shades and the box-built features, merged by material. `doorsOpen` swings the outside doors in. */
+export function buildBoxes(design: PassiveDesign, inside: boolean, leafy: number, doorsOpen = false) {
   const batch = new BoxBatch(inside);
   const rand = seeded(design.walls.length * 7919 + design.rooms.length * 104729);
-  for (const w of design.walls) addWall(batch, w);
+  for (const w of design.walls) addWall(batch, w, doorsOpen);
   for (const s of design.shades) addShade(batch, design, s, leafy, rand);
   for (const ft of design.features) {
     if (ft.kind === "windcatcher" || ft.kind === "solar-chimney") addTower(batch, ft, design);

@@ -8,11 +8,12 @@
 export const loadHouseScene = () => import("../components/house3d/HouseScene");
 export const loadPassiveScene = () => import("../components/passive/PassiveScene");
 export const loadPlotMap = () => import("../components/PlotMap");
+export const loadWalkthrough = () => import("../components/walkthrough/Walkthrough");
 
 /** Load the parts every visitor is likely to open, once the first page has settled. */
 export function prefetchChunks() {
   const run = () => {
-    for (const load of [loadHouseScene, loadPassiveScene, loadPlotMap]) {
+    for (const load of [loadHouseScene, loadPassiveScene, loadWalkthrough, loadPlotMap]) {
       // A failed prefetch is harmless: the real import tries again and is covered by the reload.
       load().catch(() => undefined);
     }
