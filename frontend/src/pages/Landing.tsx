@@ -4,12 +4,14 @@ import { Link } from "react-router-dom";
 import { compareCities, getMeta, pareto } from "../api/client";
 import { GeminiSpark } from "../components/Gemini";
 import { House3D } from "../components/house3d/House3DLazy";
-import { PlanIcon } from "../components/HouseIcons";
+import { HouseIcon, PlanIcon } from "../components/HouseIcons";
 import { Label } from "../components/Label";
 import { CityTiles, DesignGrid, FitScatter, SunDay } from "../components/LandingVisuals";
+import { DESIGNS } from "../components/passive/designs";
+import { PlanSketch } from "../components/passive/PlanSketch";
 import { designSummary, lowerFirst } from "../lib/design";
 import { formatPkr } from "../lib/format";
-import { station, weatherLabel } from "../lib/vocab";
+import { STATIONS, station, weatherLabel } from "../lib/vocab";
 
 const SHOWCASE = { behaviour: "B1", budget_pkr: 500_000 } as const;
 const LAHORE = { ...SHOWCASE, station: "LHR" } as const;
@@ -44,8 +46,9 @@ export function Landing() {
               <GeminiSpark className="size-4" />
               Ask Gemini, in English or Urdu
             </Link>
-            <Link to="/about-the-science" className="font-semibold text-shade underline underline-offset-4">
-              How we calculate
+            <Link to="/design" className="inline-flex items-center gap-2 font-semibold text-shade underline underline-offset-4">
+              <HouseIcon className="size-4" />
+              See a house designed for your city
             </Link>
           </div>
         </div>
@@ -72,6 +75,37 @@ export function Landing() {
             </Link>
           </div>
         </div>
+      </section>
+
+      <section aria-labelledby="designs-title" className="mx-auto max-w-6xl px-5 pt-16">
+        <h2 id="designs-title" className="text-3xl font-bold text-balance">
+          A house designed for each city's sun
+        </h2>
+        <p className="mt-2 max-w-2xl text-ink-soft">
+          Before any upgrade: how to build so the house stays cool, and warm in winter, by itself. Each design comes
+          from its city's sun angles and a full year of its weather. Open one to walk through it in 3D, inside and out.
+        </p>
+        <ul className="mt-8 grid gap-4 md:grid-cols-3">
+          {STATIONS.map((s) => {
+            const d = DESIGNS[s.key];
+            return (
+              <li key={s.key}>
+                <Link
+                  to={`/design?city=${s.key}`}
+                  className="group flex h-full flex-col rounded-2xl border border-line bg-paper/80 p-5 backdrop-blur-sm hover:border-shade"
+                >
+                  <PlanSketch design={d} decorative className="h-44 w-full" />
+                  <span className="mt-4 text-2xl font-bold [font-variation-settings:'wdth'_118]">{s.city}</span>
+                  <span className="font-semibold text-shade">{d.name}</span>
+                  <span className="mt-2 text-sm text-ink-soft">{d.idea}</span>
+                  <span className="mt-auto pt-4 text-sm font-semibold text-shade underline underline-offset-4 group-hover:text-ink">
+                    See the {s.city} design, inside and out
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-16">

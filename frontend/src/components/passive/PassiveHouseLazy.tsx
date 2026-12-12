@@ -55,7 +55,7 @@ export function PassiveHouse({
         <Suspense
           fallback={
             <div className={FILL} aria-hidden="true">
-              Loading the 3D house
+              Loading the 3D house…
             </div>
           }
         >

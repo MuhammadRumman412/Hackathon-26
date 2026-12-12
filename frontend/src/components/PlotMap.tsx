@@ -195,10 +195,20 @@ function PlotFinder({ station, facing, onFacing, onCity }: PlotMapProps) {
               <span className="text-ink-soft">({bearing}°{placeName ? `, near ${placeName}` : ""})</span>
             </p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => turn(bearing - 45)} className="rounded-md border border-line px-3 py-1.5 hover:border-shade">
+              <button
+                type="button"
+                aria-label="Turn 45° anticlockwise"
+                onClick={() => turn(bearing - 45)}
+                className="min-h-11 rounded-md border border-line px-4 hover:border-shade"
+              >
                 ↺ 45°
               </button>
-              <button type="button" onClick={() => turn(bearing + 45)} className="rounded-md border border-line px-3 py-1.5 hover:border-shade">
+              <button
+                type="button"
+                aria-label="Turn 45° clockwise"
+                onClick={() => turn(bearing + 45)}
+                className="min-h-11 rounded-md border border-line px-4 hover:border-shade"
+              >
                 ↻ 45°
               </button>
             </div>

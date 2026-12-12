@@ -4,6 +4,7 @@ import type { StationKey } from "../api/types";
 import { HouseIcon, PlanIcon } from "../components/HouseIcons";
 import { DESIGNS } from "../components/passive/designs";
 import { PassiveHouse } from "../components/passive/PassiveHouseLazy";
+import { PlanSketch } from "../components/passive/PlanSketch";
 import type { Reason } from "../components/passive/types";
 import { readPlan, writePlan } from "../lib/plan";
 import { STATIONS } from "../lib/vocab";
@@ -49,7 +50,7 @@ export function Design() {
     <div className="mx-auto max-w-6xl px-5 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">
-          <h1 className="text-4xl font-bold">A house designed for its city's sun</h1>
+          <h1 className="text-4xl font-bold text-balance">A house designed for its city's sun</h1>
           <p className="mt-3 text-lg text-ink-soft">
             Passive solar design keeps a house cool in summer and warm in winter by how it is built: which way it
             faces, where the glass and the shade go, thick or light walls, and how air moves through it. Each city
@@ -63,26 +64,31 @@ export function Design() {
         )}
       </div>
 
-      <div role="tablist" aria-label="City" className="mt-8 grid gap-3 sm:grid-cols-3">
+      <nav aria-label="City" className="mt-8 grid gap-3 sm:grid-cols-3">
         {STATIONS.map((s) => {
           const d = DESIGNS[s.key];
           const active = s.key === city;
+          const q = new URLSearchParams(params);
+          q.set("city", s.key);
           return (
-            <button
+            <Link
               key={s.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => go({ city: s.key })}
-              className={`rounded-xl border p-4 text-left ${active ? "border-shade bg-shade-soft" : "border-line bg-paper hover:border-shade/70"}`}
+              to={`/design?${q}`}
+              replace
+              aria-current={active ? "page" : undefined}
+              onClick={() => setHighlight(null)}
+              className={`grid grid-cols-[1fr_6.5rem] items-center gap-3 rounded-xl border p-4 ${active ? "border-shade bg-shade-soft" : "border-line bg-paper hover:border-shade/70"}`}
             >
-              <span className="block text-2xl font-bold [font-variation-settings:'wdth'_120]">{s.city}</span>
-              <span className="mt-1 block font-semibold text-shade">{d.name}</span>
-              <span className="mt-1 block text-sm text-ink-soft">{d.climate.label}</span>
-            </button>
+              <span>
+                <span className="block text-2xl font-bold [font-variation-settings:'wdth'_120]">{s.city}</span>
+                <span className="mt-1 block font-semibold text-shade">{d.name}</span>
+                <span className="mt-1 block text-sm text-ink-soft">{d.climate.label}</span>
+              </span>
+              <PlanSketch design={d} decorative className="h-20 w-full" />
+            </Link>
           );
         })}
-      </div>
+      </nav>
 
       <section aria-labelledby="design-title" className="mt-8 grid gap-8 lg:grid-cols-[1.35fr_1fr]">
         <div className="min-w-0">
@@ -102,7 +108,7 @@ export function Design() {
                   type="button"
                   aria-pressed={view === v}
                   onClick={() => go({ view: v === "inside" ? "inside" : null })}
-                  className={`inline-flex items-center gap-2 rounded-md px-4 py-2 font-semibold ${
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-md px-4 font-semibold ${
                     view === v ? "bg-shade text-paper" : "text-ink-soft hover:text-ink"
                   }`}
                 >
@@ -159,15 +165,14 @@ export function Design() {
                 <li key={r.title}>
                   <button
                     type="button"
-                    aria-pressed={highlight === r.part}
                     onMouseEnter={() => setHighlight(r.part)}
                     onMouseLeave={() => setHighlight(null)}
                     onFocus={() => setHighlight(r.part)}
                     onBlur={() => setHighlight(null)}
-                    onClick={() => setHighlight((h) => (h === r.part ? null : r.part))}
+                    onClick={() => setHighlight(r.part)}
                     className={`w-full rounded-lg border p-3 text-left ${highlight === r.part ? "border-sun bg-sun-soft" : "border-line bg-paper hover:border-shade/70"}`}
                   >
-                    <span className="text-xs font-semibold uppercase tracking-wide text-shade">{PART_LABEL[r.part]}</span>
+                    <span className="text-sm font-semibold text-shade">{PART_LABEL[r.part]}</span>
                     <span className="mt-0.5 block font-semibold">{r.title}</span>
                     <span className="mt-1 block text-sm text-ink-soft">{r.text}</span>
                   </button>

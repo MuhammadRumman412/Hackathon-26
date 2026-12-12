@@ -961,20 +961,19 @@ export default function PassiveScene({
                   stop();
                   setSeason(s);
                 }}
-                className={`rounded-full px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade ${
+                className={`min-h-11 rounded-full px-4 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade ${
                   season === s ? "bg-shade text-plaster" : "text-ink hover:bg-ink/10"
                 }`}
               >
-                {s === "june" ? "June 21" : "December 21"}
+                {SEASON_LABEL[s]}
               </button>
             ))}
           </div>
           {!reducedMotion && (
             <button
               type="button"
-              aria-pressed={playing}
               onClick={() => setPlaying((p) => !p)}
-              className="rounded-full border border-ink/25 px-3 py-1 font-medium hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade"
+              className="min-h-11 rounded-full border border-ink/25 px-4 font-medium hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade"
             >
               {playing ? "Pause sun" : "Play sun"}
             </button>

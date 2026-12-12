@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ChatLinkContext } from "../lib/chatLink";
 import { Disclaimer } from "./Disclaimer";
 import { AskGeminiButton, GeminiSpark } from "./Gemini";
+import { HouseIcon } from "./HouseIcons";
 import { Topography } from "./Topography";
 
 // The landing page gets the live, touchable terrain; inner pages keep a faint, still copy so the
@@ -72,24 +73,25 @@ export function Layout() {
             <NavLink
               to="/design"
               className={({ isActive }) =>
-                `hidden lg:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
+                `hidden items-center gap-2 whitespace-nowrap rounded-md border px-3 py-2 font-semibold sm:inline-flex ${isActive ? "border-shade bg-shade-soft text-ink" : "border-shade/70 text-shade hover:bg-shade-soft hover:text-ink"}`
               }
             >
+              <HouseIcon className="size-4" />
               House designs
             </NavLink>
             <NavLink
               to="/about-the-science"
               className={({ isActive }) =>
-                `hidden sm:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
+                `hidden lg:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
               }
             >
               How we calculate
             </NavLink>
-            {/* Phones use the floating Ask Gemini button instead. */}
+            {/* Small screens use the floating Ask Gemini button instead. */}
             <NavLink
               to="/chat"
               className={({ isActive }) =>
-                `hidden items-center gap-1.5 sm:flex ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
+                `hidden items-center gap-1.5 md:flex ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
               }
             >
               <GeminiSpark className="size-4" />
@@ -106,6 +108,26 @@ export function Layout() {
           </nav>
         </div>
       </header>
+      {/* Phones: the header only fits the plan button, so the other pages get their own row. */}
+      <nav aria-label="More pages" className="relative z-10 flex border-b border-line/80 bg-plaster/70 text-sm font-semibold backdrop-blur-sm sm:hidden">
+        <NavLink
+          to="/design"
+          className={({ isActive }) =>
+            `flex min-h-11 flex-1 items-center justify-center gap-2 ${isActive ? "bg-shade-soft text-ink" : "text-shade"}`
+          }
+        >
+          <HouseIcon className="size-4" />
+          House designs
+        </NavLink>
+        <NavLink
+          to="/about-the-science"
+          className={({ isActive }) =>
+            `flex min-h-11 flex-1 items-center justify-center border-l border-line/80 ${isActive ? "bg-shade-soft text-ink" : "text-ink-soft"}`
+          }
+        >
+          How we calculate
+        </NavLink>
+      </nav>
       <main id="main" className="relative z-10 flex-1">
         <ChatLinkContext.Provider value={setChatLink}>
           <Outlet />
@@ -128,7 +150,7 @@ export function Layout() {
             <Link to="/plans" className="underline underline-offset-2">
               My saved plans
             </Link>
-            <Link to="/about-the-science" className="underline underline-offset-2 sm:hidden">
+            <Link to="/about-the-science" className="underline underline-offset-2 lg:hidden">
               How we calculate
             </Link>
           </div>
