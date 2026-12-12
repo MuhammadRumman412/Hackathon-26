@@ -176,7 +176,9 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
           <House3D
             options={shown.options}
             lat={station(request.station).lat}
-            className="aspect-[4/3] w-full"
+            rooms
+            className="w-full"
+            canvasClassName="aspect-[16/10]"
             description={`3D model of the recommended house: ${designSummary(shown.options)}.`}
           />
         </div>

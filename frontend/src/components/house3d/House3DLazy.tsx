@@ -19,8 +19,12 @@ export interface House3DProps {
   lat: number;
   /** Animate the time of day. Ignored under prefers-reduced-motion. */
   autoPlay?: boolean;
+  /** Offer the "Rooms inside" view: the room plan laid out from the sun's path. */
+  rooms?: boolean;
   /** Sizing from the parent; the viewer fills this box. */
   className?: string;
+  /** Shape of the 3D area itself, for viewers whose box grows with the text below it. */
+  canvasClassName?: string;
   /** Plain-language text alternative for screen readers. */
   description: string;
 }
@@ -44,7 +48,15 @@ class WebGLBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
-export function House3D({ options, lat, autoPlay = false, className = "", description }: House3DProps) {
+export function House3D({
+  options,
+  lat,
+  autoPlay = false,
+  rooms = false,
+  className = "",
+  canvasClassName,
+  description,
+}: House3DProps) {
   return (
     <figure className={`relative m-0 flex flex-col ${className}`}>
       <WebGLBoundary>
@@ -55,7 +67,7 @@ export function House3D({ options, lat, autoPlay = false, className = "", descri
             </div>
           }
         >
-          <HouseScene options={options} lat={lat} autoPlay={autoPlay} />
+          <HouseScene options={options} lat={lat} autoPlay={autoPlay} rooms={rooms} canvasClassName={canvasClassName} />
         </Suspense>
       </WebGLBoundary>
       <figcaption className="sr-only">{description}</figcaption>

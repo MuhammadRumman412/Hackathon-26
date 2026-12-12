@@ -5,8 +5,10 @@ import { AdditiveBlending, Color, Vector3 } from "three";
 import type { HouseOptions } from "./House3DLazy";
 import { Compass, GROUND_RADIUS } from "./Compass";
 import { HouseModel } from "./HouseModel";
+import { roomLayout } from "./layout";
 import { COLORS } from "./palette";
 import { radialTexture } from "./radial";
+import { Rooms } from "./Rooms";
 import {
   DAY_OF_YEAR,
   SEASON_LABEL,
@@ -187,10 +189,14 @@ export default function HouseScene({
   options,
   lat,
   autoPlay = false,
+  rooms = false,
+  canvasClassName = "",
 }: {
   options: HouseOptions;
   lat: number;
   autoPlay?: boolean;
+  rooms?: boolean;
+  canvasClassName?: string;
 }) {
   const sliderId = useId();
   const reducedMotion = usePrefersReducedMotion();
@@ -220,13 +226,16 @@ export default function HouseScene({
   const sun = solarPosition(lat, dayOfYear, hour);
   const timeText = `${formatHour(hour)}, ${SEASON_LABEL[season]}`;
   const stop = () => setPlaying(false);
+  const [view, setView] = useState<"outside" | "rooms">("outside");
+  const frontBearing = ORIENTATION_AZIMUTH[options.orientation];
+  const layout = useMemo(() => roomLayout(frontBearing, lat), [frontBearing, lat]);
 
   const overhangDepth =
     options.overhang.trim().toLowerCase() === "none" ? null : parseFloat(options.overhang) || 0.75;
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
-      <div className="relative min-h-[180px] flex-1" aria-hidden="true">
+      <div className={`relative min-h-[180px] flex-1 ${canvasClassName}`} aria-hidden="true">
         {/* Edges fade into the page so the ground and the sun's glow never end in a hard cut. */}
         {/* data-lenis-prevent-wheel: the wheel zooms the house here instead of also scrolling the page. */}
         <div className="fade-edges absolute inset-0" data-lenis-prevent-wheel>
@@ -242,12 +251,15 @@ export default function HouseScene({
             <SunPath lat={lat} dayOfYear={dayOfYear} />
             <Compass />
             <HouseModel
-              frontAzimuth={(ORIENTATION_AZIMUTH[options.orientation] * Math.PI) / 180}
+              frontAzimuth={(frontBearing * Math.PI) / 180}
               wwr={options.wwr}
               overhangDepth={overhangDepth}
               wallInsulated={INSULATED.test(options.wall)}
               roofInsulated={INSULATED.test(options.roof)}
-            />
+              cutaway={view === "rooms"}
+            >
+              {view === "rooms" && <Rooms layout={layout} sun={sun} />}
+            </HouseModel>
             <OrbitControls
               makeDefault
               target={TARGET}
@@ -292,7 +304,24 @@ export default function HouseScene({
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {rooms && (
+            <div role="group" aria-label="What to show" className="inline-flex rounded-full border border-ink/25 p-0.5">
+              {(["outside", "rooms"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={`rounded-full px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shade ${
+                    view === v ? "bg-shade text-plaster" : "text-ink hover:bg-ink/10"
+                  }`}
+                >
+                  {v === "outside" ? "Outside" : "Rooms inside"}
+                </button>
+              ))}
+            </div>
+          )}
           <div role="group" aria-label="Day of the year" className="inline-flex rounded-full border border-ink/25 p-0.5">
             {(["june", "december"] as const).map((s) => (
               <button
@@ -322,6 +351,19 @@ export default function HouseScene({
           )}
         </div>
       </div>
+      {view === "rooms" && (
+        <div className="px-3 pb-3 text-sm">
+          <p className="text-ink-soft">
+            Rooms are placed from the sun's path over this house on 21 June. Rooms with ☀ get direct sun at the time
+            shown. This is a layout guide from design rules; the bills come from the whole-house simulation.
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {layout.reasons.map((r) => (
+              <li key={r.kind}>{r.text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
