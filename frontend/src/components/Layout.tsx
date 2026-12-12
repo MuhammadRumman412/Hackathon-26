@@ -70,6 +70,14 @@ export function Layout() {
           </Link>
           <nav aria-label="Main" className="flex items-center gap-3 text-sm font-medium sm:gap-5">
             <NavLink
+              to="/design"
+              className={({ isActive }) =>
+                `hidden lg:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
+              }
+            >
+              House designs
+            </NavLink>
+            <NavLink
               to="/about-the-science"
               className={({ isActive }) =>
                 `hidden sm:inline ${isActive ? "text-shade underline decoration-2 underline-offset-4" : "text-ink-soft hover:text-ink"}`
@@ -114,6 +122,9 @@ export function Layout() {
             </p>
           </div>
           <div className="flex gap-5 text-sm font-semibold text-shade">
+            <Link to="/design" className="underline underline-offset-2">
+              House designs
+            </Link>
             <Link to="/plans" className="underline underline-offset-2">
               My saved plans
             </Link>

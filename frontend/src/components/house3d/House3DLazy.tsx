@@ -13,19 +13,14 @@ export interface HouseOptions {
   roof: string;
 }
 
-/** What the 3D viewer shows: the outside of the house, or the room plan with the roof off. */
-export type HouseView = "outside" | "rooms";
-
 export interface House3DProps {
   options: HouseOptions;
   /** City latitude in degrees, e.g. Lahore 31.522. */
   lat: number;
-  /** kW of rooftop solar to draw on the roof; 0 or left out for none. Hidden in the rooms view. */
+  /** kW of rooftop solar to draw on the roof; 0 or left out for none. */
   solarKwp?: number;
   /** Animate the time of day. Ignored under prefers-reduced-motion. */
   autoPlay?: boolean;
-  /** "rooms" takes the roof off and shows the room plan laid out from the sun's path. */
-  view?: HouseView;
   /** Sizing from the parent; the viewer fills this box. */
   className?: string;
   /** Shape of the 3D area itself, for viewers whose box grows with the text below it. */
@@ -58,7 +53,6 @@ export function House3D({
   lat,
   solarKwp = 0,
   autoPlay = false,
-  view = "outside",
   className = "",
   canvasClassName,
   description,
@@ -73,7 +67,7 @@ export function House3D({
             </div>
           }
         >
-          <HouseScene options={options} lat={lat} solarKwp={solarKwp} autoPlay={autoPlay} view={view} canvasClassName={canvasClassName} />
+          <HouseScene options={options} lat={lat} solarKwp={solarKwp} autoPlay={autoPlay} canvasClassName={canvasClassName} />
         </Suspense>
       </WebGLBoundary>
       <figcaption className="sr-only">{description}</figcaption>

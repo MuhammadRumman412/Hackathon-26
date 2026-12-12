@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { compareCities, pareto, previewRevision, recommend } from "../api/client";
 import type {
   Calibration,
@@ -15,8 +15,8 @@ import { CityBars } from "../components/CityBars";
 import { DesignChart } from "../components/DesignChart";
 import { Disclaimer } from "../components/Disclaimer";
 import { GeminiSpark } from "../components/Gemini";
-import { House3D, type HouseView } from "../components/house3d/House3DLazy";
-import { HouseIcon, PlanIcon } from "../components/HouseIcons";
+import { House3D } from "../components/house3d/House3DLazy";
+import { PlanIcon } from "../components/HouseIcons";
 import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
 import { SavePlan } from "../components/SavePlan";
@@ -30,7 +30,7 @@ import { behaviourTitle, cityName, facingName, station, WINDOW_SIZES, windowSize
 const TOLERANCES = [0, 500, 1_000, 2_500, 5_000, 10_000];
 
 export function Results() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const plan = readPlan(params);
   const request = toRequest(plan);
   const result = useQuery({
@@ -68,19 +68,13 @@ export function Results() {
         <Link to={`/plan?${writePlan(plan)}&step=4`} className="ml-1 font-semibold text-shade underline underline-offset-2">
           Change answers
         </Link>
-        <button
-          type="button"
-          onClick={() => {
-            const next = new URLSearchParams(params);
-            next.set("view", "rooms");
-            setParams(next, { replace: true });
-            document.getElementById("house")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
+        <Link
+          to={`/design?${writePlan(plan)}`}
           className="ml-auto inline-flex items-center gap-2 rounded-md bg-shade px-4 py-2 font-semibold text-paper hover:bg-shade/85"
         >
           <PlanIcon />
-          See the rooms inside
-        </button>
+          See the passive solar design for {cityName(request.station)}
+        </Link>
       </div>
       {request.behaviour === "B2" && (
         <p className="mt-3 text-sm text-ink-soft">
@@ -129,22 +123,6 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
   const tariff = data.inputs.tariff_pkr_per_kwh;
   const isNew = data.inputs.mode === "new_build";
 
-  // The 3D view ("outside" or "rooms") lives in the URL too, so a link can open straight on the rooms.
-  const view: HouseView = params.get("view") === "rooms" ? "rooms" : "outside";
-  const setView = (v: HouseView) => {
-    const next = new URLSearchParams(params);
-    if (v === "rooms") next.set("view", "rooms");
-    else next.delete("view");
-    setParams(next, { replace: true });
-  };
-  // Arriving from a "see the rooms" link: bring the house into view once it's on the page.
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (hash !== "#house") return;
-    // Next frame: the layout scrolls a newly opened page to the top first.
-    const frame = requestAnimationFrame(() => document.getElementById("house")?.scrollIntoView({ block: "start" }));
-    return () => cancelAnimationFrame(frame);
-  }, [hash]);
 
   // A design change the family asked for lives in the URL, like the rest of the plan.
   const editWwr = WINDOW_SIZES.find((w) => String(w.wwr) === params.get("edit_wwr"))?.wwr ?? null;
@@ -248,34 +226,15 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
       <section id="house" aria-labelledby="build-title" className="grid scroll-mt-20 gap-8 lg:grid-cols-[1.15fr_1fr]">
         <div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">{view === "rooms" ? "Where each room goes" : "Your house in 3D"}</h2>
-            <div role="group" aria-label="House view" className="inline-flex rounded-lg border border-line bg-paper p-1">
-              {(
-                [
-                  ["outside", "Outside", <HouseIcon key="i" />],
-                  ["rooms", "Rooms inside", <PlanIcon key="i" />],
-                ] as const
-              ).map(([v, label, icon]) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={() => setView(v)}
-                  className={`inline-flex items-center gap-2 rounded-md px-4 py-2 font-semibold ${
-                    view === v ? "bg-shade text-paper" : "text-ink-soft hover:text-ink"
-                  }`}
-                >
-                  {icon}
-                  {label}
-                </button>
-              ))}
-            </div>
+            <h2 className="text-xl font-bold">Your house in 3D</h2>
+            <Link to={`/design?${writePlan(readPlan(params))}`} className="text-sm font-semibold text-shade underline underline-offset-4">
+              Inside and outside: the passive solar design
+            </Link>
           </div>
           <House3D
             options={shown.options}
             lat={station(request.station).lat}
             solarKwp={shown.pv?.kwp ?? 0}
-            view={view}
             className="w-full"
             canvasClassName="aspect-[16/10]"
             description={`3D model of the recommended house: ${lowerFirst(designSummary(shown.design_key))}.`}

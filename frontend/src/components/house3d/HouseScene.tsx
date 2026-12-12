@@ -2,13 +2,11 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react
 import { Canvas, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import { AdditiveBlending, Color, Vector3 } from "three";
-import type { HouseOptions, HouseView } from "./House3DLazy";
+import type { HouseOptions } from "./House3DLazy";
 import { Compass, GROUND_RADIUS } from "./Compass";
 import { HouseModel } from "./HouseModel";
-import { roomLayout } from "./layout";
 import { COLORS } from "./palette";
 import { radialTexture } from "./radial";
-import { Rooms } from "./Rooms";
 import { SolarPanels } from "./SolarPanels";
 import {
   DAY_OF_YEAR,
@@ -50,7 +48,7 @@ function subscribeReducedMotion(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-function usePrefersReducedMotion() {
+export function usePrefersReducedMotion() {
   return useSyncExternalStore(
     subscribeReducedMotion,
     () => window.matchMedia(REDUCED_MOTION).matches,
@@ -85,7 +83,7 @@ const GLOW_LAYERS = [
   { size: 40, opacity: 0.35 },
 ] as const;
 
-function Sun({ position }: { position: SunPosition }) {
+export function Sun({ position }: { position: SunPosition }) {
   // 0 below the horizon, 1 once the sun is ~7° up.
   const daylight = smoothstep(-0.03, 0.12, position.altitude);
   // The glow lingers a little past sunset, like the sky does.
@@ -147,7 +145,7 @@ function Sun({ position }: { position: SunPosition }) {
   );
 }
 
-function SunPath({ lat, dayOfYear }: { lat: number; dayOfYear: number }) {
+export function SunPath({ lat, dayOfYear }: { lat: number; dayOfYear: number }) {
   const points = useMemo(() => {
     const out: [number, number, number][] = [];
     for (let h = 3; h <= 21; h += 0.2) {
@@ -191,14 +189,12 @@ export default function HouseScene({
   lat,
   solarKwp = 0,
   autoPlay = false,
-  view = "outside",
   canvasClassName = "",
 }: {
   options: HouseOptions;
   lat: number;
   solarKwp?: number;
   autoPlay?: boolean;
-  view?: HouseView;
   canvasClassName?: string;
 }) {
   const sliderId = useId();
@@ -230,7 +226,6 @@ export default function HouseScene({
   const timeText = `${formatHour(hour)}, ${SEASON_LABEL[season]}`;
   const stop = () => setPlaying(false);
   const frontBearing = ORIENTATION_AZIMUTH[options.orientation];
-  const layout = useMemo(() => roomLayout(frontBearing, lat), [frontBearing, lat]);
 
   const overhangDepth =
     options.overhang.trim().toLowerCase() === "none" ? null : parseFloat(options.overhang) || 0.75;
@@ -258,12 +253,8 @@ export default function HouseScene({
               overhangDepth={overhangDepth}
               wallInsulated={INSULATED.test(options.wall)}
               roofInsulated={INSULATED.test(options.roof)}
-              cutaway={view === "rooms"}
-            >
-              {view === "rooms" && <Rooms layout={layout} sun={sun} />}
-            </HouseModel>
-            {/* Off in the rooms view: the panels would hide the plan. */}
-            {solarKwp > 0 && view !== "rooms" && <SolarPanels kwp={solarKwp} frontBearing={frontBearing} />}
+            />
+            {solarKwp > 0 && <SolarPanels kwp={solarKwp} frontBearing={frontBearing} />}
             <OrbitControls
               makeDefault
               target={TARGET}
@@ -338,19 +329,6 @@ export default function HouseScene({
           )}
         </div>
       </div>
-      {view === "rooms" && (
-        <div className="px-3 pb-3 text-sm">
-          <p className="text-ink-soft">
-            Rooms are placed from the sun's path over this house on 21 June. Rooms with ☀ get direct sun at the time
-            shown. This is a layout guide from design rules; the bills come from the whole-house simulation.
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {layout.reasons.map((r) => (
-              <li key={r.kind}>{r.text}</li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

@@ -64,11 +64,11 @@ export function Landing() {
                 : "Drag to turn the house."}
             </p>
             <Link
-              to={`/results?city=${LAHORE.station}&mode=new_build&facing=unknown&ac=${SHOWCASE.behaviour}&budget=${SHOWCASE.budget_pkr}&view=rooms#house`}
+              to={`/design?city=${LAHORE.station}`}
               className="inline-flex items-center gap-1.5 font-semibold text-shade underline underline-offset-4"
             >
               <PlanIcon className="size-4" />
-              See its rooms inside
+              See Lahore's passive solar design
             </Link>
           </div>
         </div>

@@ -7,6 +7,7 @@ import "lenis/dist/lenis.css";
 import "./index.css";
 import { AboutScience } from "./pages/AboutScience";
 import { Chat } from "./pages/Chat";
+import { Design } from "./pages/Design";
 import { Landing } from "./pages/Landing";
 import { Plan } from "./pages/Plan";
 import { Results } from "./pages/Results";
@@ -19,6 +20,7 @@ const router = createBrowserRouter([
       { path: "/", element: <Landing /> },
       { path: "/plan", element: <Plan /> },
       { path: "/results", element: <Results /> },
+      { path: "/design", element: <Design /> },
       { path: "/chat", element: <Chat /> },
       { path: "/about-the-science", element: <AboutScience /> },
       { path: "/plans", element: <MyPlans /> },

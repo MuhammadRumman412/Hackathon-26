@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import { COLORS } from "./palette";
 
 // The backend's reference house, in metres (1 unit = 1 m).
@@ -171,10 +171,6 @@ export interface HouseModelProps {
   overhangDepth: number | null;
   wallInsulated: boolean;
   roofInsulated: boolean;
-  /** Leave off the roof and parapet so the rooms inside show. */
-  cutaway?: boolean;
-  /** Drawn in the house's own frame (front = +Z), e.g. the room plan. */
-  children?: ReactNode;
 }
 
 export const HouseModel = memo(function HouseModel({
@@ -183,8 +179,6 @@ export const HouseModel = memo(function HouseModel({
   overhangDepth,
   wallInsulated,
   roofInsulated,
-  cutaway = false,
-  children,
 }: HouseModelProps) {
   // The backend spreads the glazing as a continuous band over 80% of the facade length.
   const bandHeight = Math.min(BAND_TOP - 0.1, (wwr * HEIGHT) / BAND_SHARE);
@@ -211,41 +205,36 @@ export const HouseModel = memo(function HouseModel({
         <Facade {...short} {...shared} />
       </group>
 
-      {/* Floor, then roof slab, roof insulation and parapet unless cut away. */}
+      {/* Floor, then roof slab, roof insulation and parapet. */}
       <Block size={[WIDTH - 0.1, 0.04, DEPTH - 0.1]} position={[0, 0.02, 0]} color={COLORS.floor} shadows={false} />
-      {!cutaway && (
-        <>
-          <Block size={[WIDTH, SLAB_T, DEPTH]} position={[0, HEIGHT - SLAB_T / 2, 0]} color={COLORS.roof} />
-          {roofInsulated && (
-            <Block
-              size={[2 * outerX - 2 * PARAPET_T, INSULATION_T, 2 * outerZ - 2 * PARAPET_T]}
-              position={[0, HEIGHT + INSULATION_T / 2, 0]}
-              color={COLORS.insulation}
-            />
-          )}
-          <Block
-            size={[2 * outerX, PARAPET_H, PARAPET_T]}
-            position={[0, HEIGHT + PARAPET_H / 2, outerZ - PARAPET_T / 2]}
-            color={COLORS.dark}
-          />
-          <Block
-            size={[2 * outerX, PARAPET_H, PARAPET_T]}
-            position={[0, HEIGHT + PARAPET_H / 2, -outerZ + PARAPET_T / 2]}
-            color={COLORS.dark}
-          />
-          <Block
-            size={[PARAPET_T, PARAPET_H, 2 * outerZ - 2 * PARAPET_T]}
-            position={[outerX - PARAPET_T / 2, HEIGHT + PARAPET_H / 2, 0]}
-            color={COLORS.dark}
-          />
-          <Block
-            size={[PARAPET_T, PARAPET_H, 2 * outerZ - 2 * PARAPET_T]}
-            position={[-outerX + PARAPET_T / 2, HEIGHT + PARAPET_H / 2, 0]}
-            color={COLORS.dark}
-          />
-        </>
+      <Block size={[WIDTH, SLAB_T, DEPTH]} position={[0, HEIGHT - SLAB_T / 2, 0]} color={COLORS.roof} />
+      {roofInsulated && (
+        <Block
+          size={[2 * outerX - 2 * PARAPET_T, INSULATION_T, 2 * outerZ - 2 * PARAPET_T]}
+          position={[0, HEIGHT + INSULATION_T / 2, 0]}
+          color={COLORS.insulation}
+        />
       )}
-      {children}
+      <Block
+        size={[2 * outerX, PARAPET_H, PARAPET_T]}
+        position={[0, HEIGHT + PARAPET_H / 2, outerZ - PARAPET_T / 2]}
+        color={COLORS.dark}
+      />
+      <Block
+        size={[2 * outerX, PARAPET_H, PARAPET_T]}
+        position={[0, HEIGHT + PARAPET_H / 2, -outerZ + PARAPET_T / 2]}
+        color={COLORS.dark}
+      />
+      <Block
+        size={[PARAPET_T, PARAPET_H, 2 * outerZ - 2 * PARAPET_T]}
+        position={[outerX - PARAPET_T / 2, HEIGHT + PARAPET_H / 2, 0]}
+        color={COLORS.dark}
+      />
+      <Block
+        size={[PARAPET_T, PARAPET_H, 2 * outerZ - 2 * PARAPET_T]}
+        position={[-outerX + PARAPET_T / 2, HEIGHT + PARAPET_H / 2, 0]}
+        color={COLORS.dark}
+      />
     </group>
   );
 });
