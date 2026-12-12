@@ -5,6 +5,7 @@ import { getMeta } from "../api/client";
 import type { Facing, Meta } from "../api/types";
 import { BillReader } from "../components/BillReader";
 import { Label } from "../components/Label";
+import { GoogleMapsPin } from "../components/GoogleMapsPin";
 import type { PlotMapProps } from "../components/PlotMap";
 import { formatPkr } from "../lib/format";
 import {
@@ -291,30 +292,38 @@ function Summary({ plan, onEdit, reachable }: { plan: PlanState; onEdit: (step: 
   );
 }
 
-/** "Find my plot on Google Maps": opens the satellite plot finder on demand. */
+/** "Find your house on Google Maps": the step's lead option, opens the satellite plot finder on demand. */
 function PlotFinder(props: PlotMapProps) {
   const [open, setOpen] = useState(false);
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-5 inline-flex items-center gap-2 rounded-md border border-shade px-4 py-2.5 font-semibold text-shade hover:bg-shade-soft"
-      >
-        <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
-          <path
-            d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"
-            fill="currentColor"
-          />
-        </svg>
-        Find my plot on Google Maps
-      </button>
-    );
-  }
   return (
-    <Suspense fallback={<p className="mt-6 rounded-lg border border-line bg-paper p-4 text-sm text-ink-soft">Loading Google Maps…</p>}>
-      <PlotMap {...props} />
-    </Suspense>
+    <>
+      {open ? (
+        <Suspense fallback={<p className="mt-6 rounded-lg border border-line bg-paper p-4 text-sm text-ink-soft">Loading Google Maps…</p>}>
+          <PlotMap {...props} />
+        </Suspense>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="maps-call group mt-6 block w-full rounded-xl bg-[linear-gradient(115deg,#4285f4,#34a853_40%,#fbbc04_70%,#ea4335)] p-[2px] text-left shadow-[0_6px_32px_-6px_rgb(66_133_244/0.7)] transition-shadow hover:shadow-[0_10px_44px_-4px_rgb(66_133_244/0.95)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-shade"
+        >
+          <span className="flex items-center gap-4 rounded-[10px] bg-paper px-4 py-4 sm:px-5">
+            <GoogleMapsPin className="h-12 w-auto shrink-0 transition-transform duration-300 motion-safe:group-hover:-translate-y-1" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold text-ink">Find your house on Google Maps</span>
+              <span className="mt-1 block text-sm text-ink-soft">
+                Search your address, see your plot from the satellite and turn the house outline to face your road. The
+                direction fills in by itself.
+              </span>
+            </span>
+            <span className="hidden shrink-0 rounded-md bg-[#1a73e8] px-4 py-2.5 font-semibold text-white sm:inline-block">
+              Open the map
+            </span>
+          </span>
+        </button>
+      )}
+      <p className="mt-8 text-center text-sm text-ink-soft">Or pick the direction on the compass</p>
+    </>
   );
 }
 

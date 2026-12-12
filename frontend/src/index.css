@@ -86,6 +86,18 @@
   animation-delay: 240ms;
 }
 
+/* Draws the eye to the Google Maps plot finder once, when the direction step opens. */
+@keyframes maps-call {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(66 133 244 / 0.25),
+      0 10px 48px -2px rgb(66 133 244 / 1);
+  }
+}
+.maps-call {
+  animation: maps-call 1.6s ease-in-out 0.4s 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
