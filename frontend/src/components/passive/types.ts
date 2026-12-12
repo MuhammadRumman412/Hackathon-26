@@ -5,6 +5,9 @@ import type { StationKey } from "../../api/types";
 
 export type Pt = [number, number];
 
+/** Cities with a passive house design: the planner's three, plus two the design page alone covers. */
+export type DesignCity = StationKey | "QTA" | "MUX";
+
 export type RoomKind =
   | "living" // lounge / drawing room
   | "bedroom"
@@ -151,7 +154,7 @@ export interface ClimateFacts {
 }
 
 export interface PassiveDesign {
-  city: StationKey;
+  city: DesignCity;
   /** e.g. "Courtyard house" */
   name: string;
   /** One sentence: the idea of this design. */

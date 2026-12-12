@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { StationKey } from "../api/types";
+import { DESIGN_CITIES, designCityName } from "../components/passive/climate";
 import { HouseIcon, PlanIcon } from "../components/HouseIcons";
 import { DESIGNS } from "../components/passive/designs";
 import { PassiveHouse } from "../components/passive/PassiveHouseLazy";
 import { PlanSketch } from "../components/passive/PlanSketch";
-import type { Reason } from "../components/passive/types";
+import type { DesignCity, Reason } from "../components/passive/types";
 import { readPlan, writePlan } from "../lib/plan";
 import { useTitle } from "../lib/useTitle";
 import { STATIONS } from "../lib/vocab";
+
+const PLANNER_CITIES = STATIONS.map((s) => s.city).join(", ").replace(/, ([^,]*)$/, " and $1");
 
 type View = "outside" | "inside";
 
@@ -28,13 +30,14 @@ const PART_LABEL: Record<Reason["part"], string> = {
 /** Passive solar house designs, one per city, from each city's sun and weather. */
 export function Design() {
   const [params, setParams] = useSearchParams();
-  const city: StationKey = STATIONS.some((s) => s.key === params.get("city")) ? (params.get("city") as StationKey) : "LHR";
+  const city: DesignCity = DESIGN_CITIES.find((c) => c.key === params.get("city"))?.key ?? "LHR";
+  const cityName = designCityName(city);
   const view: View = params.get("view") === "inside" ? "inside" : "outside";
   // `walk=1` (from the results page's "Enter the house") opens straight into the walkthrough.
   const walk = params.get("walk") === "1";
   const [highlight, setHighlight] = useState<Reason["part"] | null>(null);
   const design = DESIGNS[city];
-  useTitle(`House design for ${STATIONS.find((s) => s.key === city)?.city}`);
+  useTitle(`House design for ${cityName}`);
   const c = design.climate;
   // Arriving from a plan: keep it so the family can go back to their numbers.
   const plan = readPlan(params);
@@ -68,8 +71,8 @@ export function Design() {
         )}
       </div>
 
-      <nav aria-label="City" className="mt-8 grid gap-3 sm:grid-cols-3">
-        {STATIONS.map((s) => {
+      <nav aria-label="City" className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {DESIGN_CITIES.map((s) => {
           const d = DESIGNS[s.key];
           const active = s.key === city;
           const q = new URLSearchParams(params);
@@ -81,14 +84,14 @@ export function Design() {
               replace
               aria-current={active ? "page" : undefined}
               onClick={() => setHighlight(null)}
-              className={`grid grid-cols-[1fr_6.5rem] items-center gap-3 rounded-xl border p-4 ${active ? "border-shade bg-shade-soft" : "border-line bg-paper hover:border-shade/70"}`}
+              className={`flex flex-col gap-2 rounded-xl border p-3 ${active ? "border-shade bg-shade-soft" : "border-line bg-paper hover:border-shade/70"}`}
             >
+              <PlanSketch design={d} decorative className="h-16 w-full" />
               <span>
-                <span className="block text-2xl font-bold [font-variation-settings:'wdth'_120]">{s.city}</span>
-                <span className="mt-1 block font-semibold text-shade">{d.name}</span>
-                <span className="mt-1 block text-sm text-ink-soft">{d.climate.label}</span>
+                <span className="block text-xl font-bold [font-variation-settings:'wdth'_120]">{s.city}</span>
+                <span className="mt-0.5 block text-sm font-semibold text-shade">{d.name}</span>
+                <span className="mt-0.5 block text-xs text-ink-soft">{d.climate.label}</span>
               </span>
-              <PlanSketch design={d} decorative className="h-20 w-full" />
             </Link>
           );
         })}
@@ -98,7 +101,7 @@ export function Design() {
         <div className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="design-title" className="text-xl font-bold">
-              {design.name}, {STATIONS.find((s) => s.key === city)?.city}
+              {design.name}, {cityName}
             </h2>
             <div role="group" aria-label="House view" className="inline-flex rounded-lg border border-line bg-paper p-1">
               {(
@@ -128,7 +131,7 @@ export function Design() {
             view={view}
             highlight={highlight}
             className="w-full"
-            description={`3D model of the ${design.name.toLowerCase()} for ${STATIONS.find((s) => s.key === city)?.city}: ${design.idea}`}
+            description={`3D model of the ${design.name.toLowerCase()} for ${cityName}: ${design.idea}`}
             autoEnter={walk}
             onLeave={() => go({ walk: null })}
           />
@@ -204,9 +207,10 @@ export function Design() {
       </section>
 
       <p className="mt-10 max-w-3xl text-sm text-ink-soft">
-        These designs come from passive solar design rules applied to each city's sun angles and its typical
-        weather year ({c.source}). They are a starting point for an architect, not construction drawings. The bills
-        and savings on the plan pages come from the whole-house simulation of the standard 120 m² house.
+        These designs come from passive solar design rules applied to each city's sun angles and its weather
+        records ({c.source}). They are a starting point for an architect, not construction drawings. The bills and
+        savings on the plan pages come from the whole-house simulation of the standard 120 m² house, which covers{" "}
+        {PLANNER_CITIES}.
       </p>
     </div>
   );
