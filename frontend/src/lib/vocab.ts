@@ -1,10 +1,10 @@
 // Fixed vocabulary from contracts/API_V2.md. Display text only; no results here.
 import type { BehaviourKey, Facing, StationKey } from "../api/types";
 
-export const STATIONS: { key: StationKey; city: string; climate: string; lat: number }[] = [
-  { key: "ISB", city: "Islamabad", climate: "Hot summers, cold winters", lat: 33.717 },
-  { key: "LHR", city: "Lahore", climate: "Very hot, dry summers", lat: 31.522 },
-  { key: "KHI", city: "Karachi", climate: "Hot and humid all year", lat: 24.907 },
+export const STATIONS: { key: StationKey; city: string; climate: string; lat: number; lon: number }[] = [
+  { key: "ISB", city: "Islamabad", climate: "Hot summers, cold winters", lat: 33.717, lon: 73.1 },
+  { key: "LHR", city: "Lahore", climate: "Very hot, dry summers", lat: 31.522, lon: 74.404 },
+  { key: "KHI", city: "Karachi", climate: "Hot and humid all year", lat: 24.907, lon: 67.161 },
 ];
 
 /**

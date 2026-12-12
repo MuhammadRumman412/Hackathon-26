@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getMeta } from "../api/client";
 import type { Facing } from "../api/types";
 import { BillReader } from "../components/BillReader";
 import { Label } from "../components/Label";
+import type { PlotMapProps } from "../components/PlotMap";
 import { formatPkr } from "../lib/format";
 import {
   BUDGET_MAX,
@@ -20,6 +21,17 @@ import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES, behaviourTitle, cityName, 
 
 const STEP_TITLES = ["City", "House", "Direction", "AC use", "Budget"];
 const LAST = STEP_COUNT - 1;
+const MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+// Google Maps loads only when the family opens the plot finder.
+const PlotMap = lazy(() =>
+  import("../components/PlotMap").catch(() => ({
+    default: () => (
+      <p role="alert" className="mt-6 rounded-md border border-alert/60 bg-paper p-4 text-sm">
+        Google Maps couldn't load right now. Pick the direction on the compass below instead.
+      </p>
+    ),
+  })),
+);
 
 export function Plan() {
   const [params, setParams] = useSearchParams();
@@ -149,6 +161,14 @@ export function Plan() {
                   ? " For an existing house we need the real direction."
                   : " Not sure, or still choosing the plot? Let Climate Plot pick the best one."}
               </p>
+              {MAPS_KEY && plan.station && (
+                <PlotFinder
+                  station={plan.station}
+                  facing={plan.facing}
+                  onFacing={(facing) => set({ facing, facingChosen: true })}
+                  onCity={(station) => set({ station })}
+                />
+              )}
               <Compass
                 facing={plan.facing}
                 unknownChosen={plan.facingChosen && plan.facing === null}
@@ -249,6 +269,33 @@ function Summary({ plan, onEdit, reachable }: { plan: PlanState; onEdit: (step: 
         Worked out for a 120 m² (about 1,290 sq ft) single-storey house with a flat roof.
       </p>
     </aside>
+  );
+}
+
+/** "Find my plot on Google Maps": opens the satellite plot finder on demand. */
+function PlotFinder(props: PlotMapProps) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-5 inline-flex items-center gap-2 rounded-md border border-shade px-4 py-2.5 font-semibold text-shade hover:bg-shade-soft"
+      >
+        <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
+          <path
+            d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"
+            fill="currentColor"
+          />
+        </svg>
+        Find my plot on Google Maps
+      </button>
+    );
+  }
+  return (
+    <Suspense fallback={<p className="mt-6 rounded-lg border border-line bg-paper p-4 text-sm text-ink-soft">Loading Google Maps</p>}>
+      <PlotMap {...props} />
+    </Suspense>
   );
 }
 
