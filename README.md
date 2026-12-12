@@ -1,93 +1,111 @@
-# Hackathon-26
+# Climate Plot by Null pointers
 
-LOCK IN GANG
+**Where should your next rupee go?** Climate Plot is an AI home energy advisor that tells Pakistani families exactly how to spend their budget to keep the house cool and cut the electricity bill.
 
-## Main Idea
+Built for the GDG hackathon at the Institute of Space Technology (IST), Islamabad, December 2026.
 
-### ClimatePlot – Where Should Your Next Rupee Go?
+| | |
+|---|---|
+| **Live app** | https://climate-plot.web.app (Firebase Hosting + Cloud Run) · mirror https://climate-plot.vercel.app |
+| **Demo video** | _link coming soon_ |
+| **LinkedIn announcement** | https://lnkd.in/p/dJFQJzgU |
+| **Documentation** | [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) |
+| **Architecture** | [docs/architecture.svg](docs/architecture.svg) |
+| **Google Stitch** | [design/stitch/](design/stitch/README.md) |
+| **Google AI Studio** | [docs/ai-studio/](docs/ai-studio/README.md) |
 
-An **AI-powered platform that helps Pakistani families reduce electricity bills and make their homes more energy-efficient within their budget.**
+**Team Null pointers:** Ibrahim Imran (team lead), Muhammad Rumman, Arham Kamran
 
-**In one sentence:** We're building an AI-powered home energy advisor that tells Pakistani families exactly how to spend their money to make their homes cooler and reduce electricity costs.
+## The problem
 
-### User inputs
+Pakistani families pay more for electricity every summer, and most of it goes on cooling. When they spend on the house (insulation, shading, windows, an inverter AC, rooftop solar), nobody tells them which choice pays back in their city, for their house and the way they use the AC, within their budget.
 
-- **City** (Islamabad, Lahore, Karachi, etc.)
-- **House details** (new construction or existing house)
-- **AC usage habits**
-- **Available budget**
+## What it does
 
-### What ClimatePlot does
+- **Planner:** city, new build or upgrade, facing, AC habits and budget in five steps.
+- **Bill reader:** a photo of the electricity bill is read by Gemini (units, rate, amount) and the plan is matched to it.
+- **Best plan within budget:** every option is simulated hour by hour for a year of real weather, and Google OR-Tools picks the lowest 10-year cost. The page shows the bill before and after, payback, and what the next Rs 1 lakh would add.
+- **Inverter ACs, rooftop solar (3/5/8 kW, net billing) and bedroom-only AC** are included in the choice.
+- **Gemini assistant** in English or Urdu. It calls the engine as tools and every number is checked against it.
+- **Google Maps plot finder:** find the plot and set the facing from its outline.
+- **3D house** under the real sun for any hour of 21 June or 21 December.
+- **Passive solar house designs for 5 cities** (Islamabad, Lahore, Karachi, Quetta, Multan), with a first-person **walk inside** the furnished house.
+- **Saved plans and share links** in Firestore.
 
-ClimatePlot uses AI and optimisation algorithms to recommend the **best combination of upgrades**, such as:
+## Architecture
 
-- Roof insulation
-- Better windows
-- Inverter AC
-- Rooftop solar
+![Architecture](docs/architecture.svg)
 
-### Outputs
-
-- Estimated electricity savings
-- Costs
-- Payback periods
-- A 3D model of the house
-
-## Hackathon context
-
-- **Event:** GDG hackathon, Institute of Space Technology (IST), Pakistan.
-- **MVP due:** Fri 11 Dec 2026 (night). **Pitch:** Sat 12 Dec 2026 (pitch only on the day).
-- **Theme:** any problem-solving MVP whose core architecture is built with Google tools (e.g. a Google API).
-- **Judging:** problem solving + technicality.
-- **Platform:** web app.
-- **Budget:** $0. Free and open-source data, APIs and tools only (team rule).
-- **Team:** 4 people (backend, frontend, floater, + 1), all building with AI agents.
+```mermaid
+flowchart LR
+  B[Browser: React, Vite, three.js] -->|HTTPS| H[Firebase Hosting]
+  H -->|/api/**| R[Cloud Run: FastAPI]
+  R --> O[OR-Tools CP-SAT]
+  R --> T[(Simulation tables<br/>Earth Engine ERA5-Land, Open-Meteo)]
+  R --> G[Gemini API]
+  SM[Secret Manager] --> R
+  B --> M[Maps JavaScript API + Places]
+  B --> F[(Firestore + Anonymous Auth)]
+```
 
 ## Google tools used
 
-- **Gemini API**: the chat assistant (function calling over the engine, with a number check) and the electricity-bill photo reader (`agent/`).
-- **Firebase**: Hosting (https://climate-plot.web.app), Cloud Firestore for saved plans and chats, Anonymous Auth.
-- **Google Cloud**: Cloud Run runs the API, Secret Manager holds the Gemini key, Cloud Build builds it.
-- **Google Maps Platform**: Maps JavaScript API + Places API (New) for finding the plot and its facing.
-- **Google Earth Engine**: ERA5-Land weather for the hourly simulation tables.
-- **Google OR-Tools**: the CP-SAT optimiser that picks the plan.
-- **Google Stitch**: designed the bill-reading progress panel and the "next Rs 1 lakh" card from our design system. Proof, prompts, exported HTML and screenshots: [`design/stitch/`](design/stitch/README.md).
+| Tool | Used for |
+|---|---|
+| Gemini API | Chat assistant with function calling; bill photo reader (`agent/`) |
+| Google AI Studio | API key and prompt prototyping ([proof](docs/ai-studio/README.md)) |
+| Google Stitch | Designed the bill-reading panel and the "next Rs 1 lakh" card ([proof](design/stitch/README.md)) |
+| Firebase Hosting | Serves the site, forwards `/api` to Cloud Run |
+| Cloud Firestore + Firebase Auth | Saved plans, share links, chats |
+| Cloud Run, Cloud Build, Secret Manager | Runs the API, builds the image, keeps the Gemini key |
+| Google Maps Platform | Maps JavaScript API + Places API (New) for the plot finder |
+| Google Earth Engine | ERA5-Land hourly weather for the simulation |
+| Google OR-Tools | CP-SAT optimiser that picks the plan |
 
-## Repo
+## Tech stack
 
-- `AGENTS.md` / `CLAUDE.md`: rules every AI agent follows (read first).
-- `contracts/API_V2.md`: the API contract between the website, the API and the Gemini agent.
-- `frontend/`: the website (React 18 + Vite + TypeScript + Tailwind, React Router, TanStack Query).
+React 18, Vite, TypeScript, Tailwind CSS, React Router, TanStack Query, three.js / React Three Fiber · Python 3.13, FastAPI, OR-Tools, pandas, pvlib · `google-genai` · Firebase, Google Cloud · GitHub Actions CI (lint, build, pytest).
 
-## Run the website
+## Run it locally
 
-```bash
-cd frontend
-npm ci
-npm run dev      # http://localhost:5173, proxies /api to http://localhost:8000
-npm run build    # type check + production build into frontend/dist
-npm run lint
-```
-
-Copy `frontend/.env.example` to `frontend/.env.local` to change `VITE_API_BASE` or the dev proxy target (`API_PROXY_TARGET`). Start FastAPI in a second terminal using the commands below. The Vite development server forwards browser requests under `/api` to FastAPI.
-
-## Run the backend
-
-From the repository root, use Python 3.11 or newer.
-Live site: **https://climate-plot.vercel.app/** (Vercel rebuilds it automatically on every push to `main`).
+Needs Node 20+ and Python 3.11+.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+# API, from the repo root
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+export GEMINI_API_KEY=...          # optional, for chat and the bill reader
 python -m uvicorn api.main:app --port 8000
 ```
 
-For the combined Vercel deployment, use the repository root (`.`) as the project's Root Directory and leave build and output overrides at their defaults. The root `vercel.json` routes `/api/**` to FastAPI and serves the React site from `frontend/`. Leave `VITE_API_BASE` unset or set it to `/api`. After deployment, visit `/api/health` on the website domain to check the connection. The chat route requires the optional agent router.
+```sh
+# Website, in a second terminal
+cd frontend
+npm ci
+cp .env.example .env.local         # optional: VITE_GOOGLE_MAPS_API_KEY for the plot finder
+npm run dev                        # http://localhost:5173, proxies /api to :8000
+```
 
-Open [interactive API docs](http://localhost:8000/docs) or start the Vite dev server above.
-The API reads its annual electricity catalogue from disk and works offline.
-For the backend tests, install `pytest httpx` in the same environment and run `python -m pytest -q`.
-See the [backend coverage and examples](contracts/BACKEND.md).
-   `ship` runs lint + build, commits only `frontend/`, pulls the latest `main` (so teammates' work isn't overwritten) and pushes. If lint or build fails, nothing is pushed.
-3. The live site updates about a minute later. Progress: the Vercel check next to the latest commit at https://github.com/MuhammadRumman412/Hackathon-26/commits/main
+Checks: `npm run lint` and `npm run build` in `frontend/`; `pip install pytest httpx && python -m pytest -q` at the root. API docs: http://localhost:8000/docs.
+
+Deploying to Cloud Run and Firebase Hosting: see [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md#7-setup-guide) and [contracts/BACKEND.md](contracts/BACKEND.md).
+
+## Repo layout
+
+| Path | What |
+|---|---|
+| `frontend/` | The website |
+| `api/` | FastAPI app and tests |
+| `agent/` | Gemini chat agent and bill reader |
+| `src/` | Simulation, costs, OR-Tools engine, weather builders |
+| `data/engine/` | Precomputed simulation tables |
+| `contracts/` | API contract, OpenAPI file, backend notes |
+| `design/stitch/` | Google Stitch designs |
+| `docs/` | Documentation, architecture, AI Studio proof |
+
+## Sprint history
+
+69+ commits by 4 authors over 9-12 Dec 2026: https://github.com/MuhammadRumman412/Hackathon-26/commits/main. A milestone summary is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md#9-sprint-history).
+
+Bills are a screening estimate from a simulation model, not a building audit. Details and limits: [contracts/BACKEND.md](contracts/BACKEND.md).

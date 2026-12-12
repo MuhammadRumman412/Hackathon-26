@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 790" width="1200" height="790" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#5f6368"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="790" fill="#ffffff"/>
+
+  <text x="30" y="40" font-size="22" font-weight="700" fill="#202124">Climate Plot: how it fits together</text>
+  <text x="30" y="60" font-size="13" fill="#5f6368">Live at climate-plot.web.app. Every box with a coloured edge is a Google tool.</text>
+
+  <!-- Browser side -->
+  <rect x="30" y="80" width="360" height="220" rx="10" fill="#e8f0fe" stroke="#4285f4" stroke-width="2"/>
+  <text x="46" y="106" font-size="15" font-weight="700" fill="#202124">Website, in the family's browser</text>
+  <g font-size="12.5" fill="#3c4043">
+    <text x="46" y="132">React 18, Vite, TypeScript, Tailwind</text>
+    <text x="46" y="154">Planner, results, bill reader, Gemini chat</text>
+    <text x="46" y="176">3D house and passive solar designs for 5 cities</text>
+    <text x="46" y="198">First-person walk-through with furniture</text>
+    <text x="46" y="220">three.js / React Three Fiber</text>
+    <text x="46" y="250" fill="#1967d2">Pages: / plan / results / design / chat / plans</text>
+    <text x="46" y="272" fill="#5f6368">Also mirrored on Vercel (climate-plot.vercel.app)</text>
+  </g>
+
+  <rect x="30" y="340" width="170" height="90" rx="10" fill="#e6f4ea" stroke="#34a853" stroke-width="2"/>
+  <text x="44" y="364" font-size="14" font-weight="700" fill="#202124">Google Maps Platform</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="44" y="386">Maps JavaScript API</text>
+    <text x="44" y="404">Places API (New)</text>
+    <text x="44" y="422" fill="#5f6368">finds the plot + facing</text>
+  </g>
+
+  <rect x="220" y="340" width="170" height="90" rx="10" fill="#fef7e0" stroke="#fbbc05" stroke-width="2"/>
+  <text x="234" y="364" font-size="14" font-weight="700" fill="#202124">Firebase</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="234" y="386">Anonymous Auth</text>
+    <text x="234" y="404">Cloud Firestore</text>
+    <text x="234" y="422" fill="#5f6368">saved plans + chats</text>
+  </g>
+  <path d="M115 300 V336" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M305 300 V336" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Hosting + Cloud Run -->
+  <rect x="450" y="80" width="320" height="70" rx="10" fill="#fef7e0" stroke="#fbbc05" stroke-width="2"/>
+  <text x="466" y="106" font-size="15" font-weight="700" fill="#202124">Firebase Hosting</text>
+  <g font-size="12.5" fill="#3c4043">
+    <text x="466" y="128">serves the site at climate-plot.web.app</text>
+    <text x="466" y="144" fill="#5f6368">forwards /api/** to Cloud Run</text>
+  </g>
+  <path d="M390 115 H446" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <text x="398" y="108" font-size="11" fill="#5f6368">HTTPS</text>
+
+  <rect x="450" y="180" width="320" height="300" rx="10" fill="#e8f0fe" stroke="#4285f4" stroke-width="2"/>
+  <text x="466" y="206" font-size="15" font-weight="700" fill="#202124">Cloud Run: climateplot-api</text>
+  <text x="466" y="224" font-size="12" fill="#5f6368">FastAPI, Python 3.13, asia-south1, built by Cloud Build</text>
+  <path d="M610 150 V176" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+
+  <rect x="466" y="240" width="288" height="105" rx="8" fill="#ffffff" stroke="#9aa0a6"/>
+  <text x="480" y="263" font-size="14" font-weight="700" fill="#202124">Planner engine</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="480" y="284">Google OR-Tools CP-SAT picks the lowest</text>
+    <text x="480" y="302">10-year cost within the family's budget</text>
+    <text x="480" y="320" fill="#5f6368">/recommend /compare-cities /pareto</text>
+    <text x="480" y="337" fill="#5f6368">/revisions/preview /geometry /meta</text>
+  </g>
+
+  <rect x="466" y="358" width="288" height="108" rx="8" fill="#fce8e6" stroke="#ea4335"/>
+  <text x="480" y="381" font-size="14" font-weight="700" fill="#202124">Gemini agent</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="480" y="402">/agent/chat: Gemini calls the engine as</text>
+    <text x="480" y="420">tools; every number is checked against it</text>
+    <text x="480" y="438">/agent/read-bill: reads a bill photo into</text>
+    <text x="480" y="456">units, rate and amount in about 5 s</text>
+  </g>
+
+  <!-- Google services on the right -->
+  <rect x="830" y="80" width="340" height="96" rx="10" fill="#e6f4ea" stroke="#34a853" stroke-width="2"/>
+  <text x="846" y="106" font-size="15" font-weight="700" fill="#202124">Designed and prototyped with</text>
+  <g font-size="12.5" fill="#3c4043">
+    <text x="846" y="130">Google Stitch: UI screens from our design system</text>
+    <text x="846" y="150">Google AI Studio: prompt prototyping, API key</text>
+    <text x="846" y="168" fill="#5f6368">proof in design/stitch/ and docs/ai-studio/</text>
+  </g>
+
+  <rect x="830" y="210" width="340" height="76" rx="10" fill="#f1f3f4" stroke="#4285f4" stroke-width="2"/>
+  <text x="846" y="236" font-size="15" font-weight="700" fill="#202124">Secret Manager</text>
+  <text x="846" y="258" font-size="12.5" fill="#3c4043">holds the Gemini key; Cloud Run reads it at start</text>
+  <path d="M830 248 H774" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+
+  <rect x="830" y="350" width="340" height="100" rx="10" fill="#fce8e6" stroke="#ea4335" stroke-width="2"/>
+  <text x="846" y="376" font-size="15" font-weight="700" fill="#202124">Gemini API</text>
+  <g font-size="12.5" fill="#3c4043">
+    <text x="846" y="400">gemini-3.8-flash: chat with function calling</text>
+    <text x="846" y="420">gemini-3.5-flash-lite: bill reading</text>
+    <text x="846" y="440" fill="#5f6368">key created in Google AI Studio</text>
+  </g>
+  <path d="M754 410 H826" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Offline pipeline -->
+  <rect x="30" y="520" width="560" height="250" rx="12" fill="#fafafa" stroke="#dadce0"/>
+  <text x="46" y="546" font-size="15" font-weight="700" fill="#202124">Offline: weather into simulation tables</text>
+
+  <rect x="46" y="566" width="160" height="112" rx="8" fill="#e8f0fe" stroke="#4285f4"/>
+  <text x="58" y="589" font-size="14" font-weight="700" fill="#202124">Weather</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="58" y="609">ERA5-Land via</text>
+    <text x="58" y="626">Google Earth Engine</text>
+    <text x="58" y="645">Open-Meteo ERA5</text>
+    <text x="58" y="664">TMYx weather years</text>
+  </g>
+  <rect x="234" y="566" width="160" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6"/>
+  <text x="246" y="589" font-size="14" font-weight="700" fill="#202124">src/generate.py</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="246" y="609">hourly thermal model</text>
+    <text x="246" y="626">+ pvlib rooftop solar</text>
+    <text x="246" y="645">96 designs, 3 cities,</text>
+    <text x="246" y="664">4 AC habits, 8,760 h</text>
+  </g>
+  <rect x="422" y="566" width="152" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6"/>
+  <text x="434" y="589" font-size="14" font-weight="700" fill="#202124">data/engine/*.csv</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="434" y="609">annual, bedroom</text>
+    <text x="434" y="626">and solar tables,</text>
+    <text x="434" y="645">built into the API</text>
+  </g>
+  <path d="M206 622 H230" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M394 622 H418" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M498 566 C498 536 560 528 560 486" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <text x="568" y="506" font-size="11" fill="#5f6368">loaded at start</text>
+  <g font-size="12" fill="#5f6368">
+    <text x="46" y="704">Passive house climate facts: TMYx (Islamabad, Lahore, Karachi)</text>
+    <text x="46" y="722">and Open-Meteo ERA5 2009-2023 (Quetta, Multan), sun angles</text>
+    <text x="46" y="740">from the same solar maths the 3D viewer uses.</text>
+  </g>
+
+  <!-- Build and deploy -->
+  <rect x="620" y="520" width="550" height="250" rx="12" fill="#fafafa" stroke="#dadce0"/>
+  <text x="636" y="546" font-size="15" font-weight="700" fill="#202124">Build and deploy</text>
+
+  <rect x="636" y="576" width="150" height="80" rx="8" fill="#ffffff" stroke="#9aa0a6"/>
+  <text x="648" y="600" font-size="14" font-weight="700" fill="#202124">GitHub repo</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="648" y="620">4 authors,</text>
+    <text x="648" y="638">sprint commits</text>
+  </g>
+  <rect x="636" y="680" width="150" height="70" rx="8" fill="#ffffff" stroke="#9aa0a6"/>
+  <text x="648" y="704" font-size="14" font-weight="700" fill="#202124">GitHub Actions</text>
+  <text x="648" y="724" font-size="12" fill="#3c4043">lint + build, pytest</text>
+
+  <rect x="826" y="576" width="150" height="80" rx="8" fill="#e8f0fe" stroke="#4285f4"/>
+  <text x="838" y="600" font-size="14" font-weight="700" fill="#202124">Cloud Build</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="838" y="620">builds the image,</text>
+    <text x="838" y="638">deploys Cloud Run</text>
+  </g>
+  <rect x="826" y="680" width="150" height="70" rx="8" fill="#fef7e0" stroke="#fbbc05"/>
+  <text x="838" y="704" font-size="14" font-weight="700" fill="#202124">firebase deploy</text>
+  <text x="838" y="724" font-size="12" fill="#3c4043">publishes Hosting</text>
+
+  <rect x="1006" y="576" width="148" height="80" rx="8" fill="#ffffff" stroke="#9aa0a6"/>
+  <text x="1018" y="600" font-size="14" font-weight="700" fill="#202124">Vercel</text>
+  <g font-size="12" fill="#3c4043">
+    <text x="1018" y="620">mirror site,</text>
+    <text x="1018" y="638">deploys on push</text>
+  </g>
+
+  <path d="M711 656 V676" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M786 616 H822" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M786 640 L822 690" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <path d="M760 576 C800 530 980 530 1040 572" stroke="#5f6368" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+</svg>
