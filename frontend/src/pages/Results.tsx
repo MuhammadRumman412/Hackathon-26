@@ -16,7 +16,9 @@ import { DesignChart } from "../components/DesignChart";
 import { Disclaimer } from "../components/Disclaimer";
 import { GeminiSpark } from "../components/Gemini";
 import { House3D } from "../components/house3d/House3DLazy";
-import { PlanIcon } from "../components/HouseIcons";
+import { DoorIcon } from "../components/HouseIcons";
+import { DESIGNS } from "../components/passive/designs";
+import { PlanSketch } from "../components/passive/PlanSketch";
 import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
 import { SavePlan } from "../components/SavePlan";
@@ -71,11 +73,11 @@ export function Results() {
           Change answers
         </Link>
         <Link
-          to={`/design?${writePlan(plan)}`}
+          to={`/design?${writePlan(plan)}&walk=1`}
           className="ml-auto inline-flex items-center gap-2 rounded-md bg-shade px-4 py-2 font-semibold text-paper hover:bg-shade/85"
         >
-          <PlanIcon />
-          See the passive solar design for {cityName(request.station)}
+          <DoorIcon />
+          Walk inside the passive solar house for {cityName(request.station)}
         </Link>
       </div>
       {request.behaviour === "B2" && (
@@ -227,12 +229,7 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
 
       <section id="house" aria-labelledby="build-title" className="grid scroll-mt-20 gap-8 lg:grid-cols-[1.15fr_1fr]">
         <div>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">Your house in 3D</h2>
-            <Link to={`/design?${writePlan(readPlan(params))}`} className="text-sm font-semibold text-shade underline underline-offset-4">
-              Inside and outside: the passive solar design
-            </Link>
-          </div>
+          <h2 className="mb-3 text-xl font-bold">Your house in 3D</h2>
           <House3D
             options={shown.options}
             lat={station(request.station).lat}
@@ -241,6 +238,7 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
             canvasClassName="aspect-[16/10]"
             description={`3D model of the recommended house: ${lowerFirst(designSummary(shown.design_key))}.`}
           />
+          <WalkInside city={request.station} plan={writePlan(readPlan(params)).toString()} />
         </div>
         <div>
           <h2 id="build-title" className="text-3xl font-bold">
@@ -730,6 +728,35 @@ function ChangeDesign(props: {
         </p>
       )}
     </section>
+  );
+}
+
+/** The invitation into the city's passive solar house, to walk through it room by room. */
+function WalkInside({ city, plan }: { city: RecommendRequest["station"]; plan: string }) {
+  const design = DESIGNS[city];
+  return (
+    <div className="mt-4 grid items-center gap-4 rounded-xl border border-sun/45 bg-sun-soft/60 p-4 sm:grid-cols-[7.5rem_1fr]">
+      <PlanSketch design={design} decorative className="hidden h-24 w-full sm:block" />
+      <div>
+        <h3 className="text-lg font-bold text-balance">Walk inside a house built for {cityName(city)}'s sun</h3>
+        <p className="mt-1 text-sm text-ink-soft">
+          The {design.name.toLowerCase()}, furnished. Go room by room and watch where the sun gets in on 21 June and
+          21 December.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link
+            to={`/design?${plan}&walk=1`}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sun px-5 font-bold text-plaster shadow-[0_0_24px_rgba(226,180,90,0.45)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun"
+          >
+            <DoorIcon />
+            Enter the house
+          </Link>
+          <Link to={`/design?${plan}`} className="text-sm font-semibold text-shade underline underline-offset-4">
+            See the design from outside
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }
 

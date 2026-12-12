@@ -24,6 +24,7 @@ import { Sun, SunPath, usePrefersReducedMotion } from "../house3d/HouseScene";
 import { COLORS } from "../house3d/palette";
 import { DAY_OF_YEAR, SEASON_LABEL, formatHour, solarPosition, sunVector, type Season, type SunPosition } from "../house3d/sun";
 import { loadWalkthrough } from "../../lib/chunks";
+import { DoorIcon } from "../HouseIcons";
 import {
   BoxBatch,
   CUT,
@@ -829,6 +830,8 @@ export default function PassiveScene({
   defaultSeason = "june",
   defaultHour = 15,
   canvasClassName = "aspect-[16/11]",
+  autoEnter = false,
+  onLeave,
 }: {
   design: PassiveDesign;
   view?: PassiveView;
@@ -836,13 +839,15 @@ export default function PassiveScene({
   defaultSeason?: Season;
   defaultHour?: number;
   canvasClassName?: string;
+  autoEnter?: boolean;
+  onLeave?: () => void;
 }) {
   const sliderId = useId();
   const reducedMotion = usePrefersReducedMotion();
   const [hour, setHour] = useState(defaultHour);
   const [season, setSeason] = useState<Season>(defaultSeason);
   const [playing, setPlaying] = useState(false);
-  const [walking, setWalking] = useState(false);
+  const [walking, setWalking] = useState(autoEnter);
   const viewBox = useRef<HTMLDivElement>(null);
   const enterButton = useRef<HTMLButtonElement>(null);
   const animating = playing && !reducedMotion && !walking;
@@ -938,9 +943,7 @@ export default function PassiveScene({
           }}
           className="absolute bottom-4 left-1/2 z-10 inline-flex min-h-12 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-sun px-5 font-bold text-plaster shadow-[0_0_28px_rgba(226,180,90,0.5)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun"
         >
-          <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8}>
-            <path d="M4 17V3h9v14M13 5l3 1v11H2M10 10.5v.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <DoorIcon />
           Enter the house
         </button>
       </div>
@@ -955,6 +958,7 @@ export default function PassiveScene({
               setSeason(state.season);
               setHour(state.hour);
               setWalking(false);
+              onLeave?.();
               enterButton.current?.focus({ preventScroll: true });
             }}
           />

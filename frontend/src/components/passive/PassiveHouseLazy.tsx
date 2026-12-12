@@ -20,6 +20,10 @@ export interface PassiveHouseProps {
   canvasClassName?: string;
   /** Plain-language text alternative for screen readers. */
   description: string;
+  /** Open straight into the walkthrough (a link from the results page asked for it). */
+  autoEnter?: boolean;
+  /** Called when the visitor leaves the walkthrough. */
+  onLeave?: () => void;
 }
 
 const PassiveScene = lazy(loadPassiveScene);
@@ -35,6 +39,8 @@ export function PassiveHouse({
   className = "",
   canvasClassName,
   description,
+  autoEnter,
+  onLeave,
 }: PassiveHouseProps) {
   return (
     <figure className={`relative m-0 flex flex-col ${className}`}>
@@ -53,6 +59,8 @@ export function PassiveHouse({
             defaultSeason={defaultSeason}
             defaultHour={defaultHour}
             canvasClassName={canvasClassName}
+            autoEnter={autoEnter}
+            onLeave={onLeave}
           />
         </Suspense>
       </ViewerBoundary>

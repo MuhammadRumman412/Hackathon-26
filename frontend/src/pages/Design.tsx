@@ -30,6 +30,8 @@ export function Design() {
   const [params, setParams] = useSearchParams();
   const city: StationKey = STATIONS.some((s) => s.key === params.get("city")) ? (params.get("city") as StationKey) : "LHR";
   const view: View = params.get("view") === "inside" ? "inside" : "outside";
+  // `walk=1` (from the results page's "Enter the house") opens straight into the walkthrough.
+  const walk = params.get("walk") === "1";
   const [highlight, setHighlight] = useState<Reason["part"] | null>(null);
   const design = DESIGNS[city];
   useTitle(`House design for ${STATIONS.find((s) => s.key === city)?.city}`);
@@ -127,6 +129,8 @@ export function Design() {
             highlight={highlight}
             className="w-full"
             description={`3D model of the ${design.name.toLowerCase()} for ${STATIONS.find((s) => s.key === city)?.city}: ${design.idea}`}
+            autoEnter={walk}
+            onLeave={() => go({ walk: null })}
           />
           <p className="mt-3 text-sm text-ink-soft">
             Drag to turn it. Move the time and switch between 21 June and 21 December to watch where the sun gets in, or enter the house to walk through its rooms.
