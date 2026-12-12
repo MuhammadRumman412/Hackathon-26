@@ -18,10 +18,11 @@ The website and the agent use these keys directly. `/meta` returns the display n
 | Field | Keys |
 |---|---|
 | `station` | `ISB` Islamabad, `LHR` Lahore, `KHI` Karachi |
-| `behaviour` | `B0` AC/heater on all day, whole house · `B1` evenings and nights, whole house · `B2` only bedrooms at night · `B3` both working, AC after 6 pm |
+| `behaviour` | `B0` AC/heater on all day, whole house · `B1` evenings and nights, whole house · `B2` only bedrooms at night (two-bedroom zone, 10 pm-7 am) · `B3` both working, AC after 6 pm |
 | `mode` | `new_build`, `retrofit` |
 | `plot_facing` | `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`, or `null` (= let the optimiser choose; new build only) |
 | `current_wwr` | retrofit window size: small `0.15`, medium `0.25`, large `0.40` |
+| `design_key` | envelope `NW-15-50-75` (facing, window %, insulation mm, overhang cm), then `-INV` when the ACs become inverter ACs and `-PV3` / `-PV5` / `-PV8` for that many kW of rooftop solar, e.g. `N-15-50-75-INV-PV8` |
 | `confidence` | `high`, `medium`, `lower` (`lower` whenever behaviour is `B2`) |
 
 ## `GET /api/meta`
@@ -71,7 +72,9 @@ Request (only `station`, `behaviour` and `budget_pkr` are required; leave out a 
 ```
 
 - `mode: "retrofit"` requires `plot_facing` and `current_wwr`.
-- `method`: `cpsat` (default), `exhaustive`, `greedy`, `rules`. `objective`: `annual_net_cost` (default), `grid_kwh`.
+- `method`: `cpsat` (default), `exhaustive`, `greedy`, `rules`. `objective`: `annual_net_cost` (default: the lowest `ten_year_cost_pkr_ASSUMPTION`, i.e. upgrades plus ten years of bills, within the budget; it can leave budget unspent), `grid_kwh`.
+- `include_ac_choice: true` adds inverter ACs (seasonal COP from `/meta` `ac_upgrade`, 3 units for a whole house, 2 for B2); `include_pv: true` adds 3, 5 or 8 kW of rooftop solar. Exported units earn `buyback_pkr_per_kwh` (default 8.13, net billing).
+- `bill_yearly_kwh` (added): the family's units over the last 12 months. The typical house is scaled to it (its heating/AC part; the whole house when the bill is below lights and appliances), and `calibration` says how.
 
 Response:
 
@@ -83,7 +86,8 @@ Response:
   "alternatives": ["DesignCard"],
   "reference": { "design_key": "string", "annual_kwh_SIMULATED": 0.0 },
   "conventional_rules_result": "DesignCard | null",
-  "next_100k": { "adds": ["option name"], "extra_saving_pct_SIMULATED": 0.0, "extra_cost_pkr_ASSUMPTION": 0.0 },
+  "next_100k": { "adds": ["option name"], "extra_saving_pct_SIMULATED": 0.0, "extra_cost_pkr_ASSUMPTION": 0.0, "extra_saving_pkr_per_year_ASSUMPTION": 0 },
+  "calibration": "null | { bill_yearly_kwh, model_yearly_kwh_SIMULATED, ac_factor, other_factor, method: ac_use | whole_house, note }",
   "disclaimer": "string"
 }
 ```
@@ -107,6 +111,7 @@ Response:
   "spend_breakdown": [{ "item": "option name", "cost_pkr_ASSUMPTION": 0.0 }],
   "payback_years_ASSUMPTION": null,
   "npv_10y_pkr_ASSUMPTION": null,
+  "ten_year_cost_pkr_ASSUMPTION": 0.0,
   "peak_cooling_kw_SIMULATED": null,
   "suggested_ac_tons_SIMULATED": null,
   "heat_resilience": null,
@@ -119,14 +124,17 @@ Response:
 - `payback_years_ASSUMPTION` is `null` when the annual saving is 0 or less.
 - `spend_breakdown` items sum to `incremental_cost_pkr_ASSUMPTION` within Rs 1.
 - `heat_resilience` (when built): `{ "window": [14, 18], "hours_above_35c_SIMULATED": 0, "reference_hours_above_35c_SIMULATED": 0, "note": "string" }`.
-- `ac` (when built): `{ "choice": "keep_existing | inverter_upgrade", "cop_ASSUMPTION": 0.0, "cost_pkr_ASSUMPTION": 0.0 }`.
-- `pv` (when built): `{ "kwp": 0, "cost_pkr_ASSUMPTION": 0.0, "self_use_kwh_SIMULATED": 0.0, "export_kwh_SIMULATED": 0.0, "note": "string" }`.
+- `annual_kwh_SIMULATED` = units bought from the grid (after solar self-use). `annual_bill_pkr_ASSUMPTION` = those units × tariff − exported units × buyback.
+- `ac` (when `include_ac_choice`): `{ "choice": "keep_existing | inverter_upgrade", "cop_ASSUMPTION": 0.0, "cost_pkr_ASSUMPTION": 0.0, "units": 3 }`.
+- `pv` (when the design has panels): `{ "kwp": 5, "cost_pkr_ASSUMPTION": 0.0, "yield_kwh_SIMULATED": 0.0, "self_use_kwh_SIMULATED": 0.0, "export_kwh_SIMULATED": 0.0, "buyback_pkr_per_kwh_ASSUMPTION": 8.13, "note": "string" }`.
 
 ## `GET /api/pareto?station=LHR&behaviour=B2&mode=new_build`
 
 ```json
-{ "api_version": "2.0", "points": [{ "design_key": "string", "incremental_cost_pkr_ASSUMPTION": 0.0, "annual_kwh_SIMULATED": 0.0 }] }
+{ "api_version": "2.0", "points": [{ "design_key": "string", "incremental_cost_pkr_ASSUMPTION": 0.0, "annual_kwh_SIMULATED": 0.0, "annual_bill_pkr_ASSUMPTION": 0.0 }], "designs": ["same shape, every design"] }
 ```
+
+Also takes `include_ac_choice`, `include_pv`, `tariff_pkr_per_kwh`, `buyback_pkr_per_kwh` and `bill_yearly_kwh`. `points` are the lowest bill for each amount spent.
 
 ## `GET /api/geometry/{design_key}`
 
@@ -171,7 +179,7 @@ Response:
 }
 ```
 
-- Gemini (model from `GEMINI_MODEL`, default `gemini-3.8-flash`) calls these tools, all backed by the same engine as `/recommend`: `recommend_plan`, `preview_design_change` (change facing, window size, insulation or overhang of the current design), `compare_cities`, `compare_facings`, and `ask_user` (fills `needs`).
+- Gemini (model from `GEMINI_MODEL`, default `gemini-3.8-flash`) calls these tools, all backed by the same engine as `/recommend`: `recommend_plan` (considers inverter ACs and solar unless told not to), `preview_design_change` (change facing, window size, insulation, overhang, inverter ACs or solar size of the current design), `compare_cities`, `compare_facings`, and `ask_user` (fills `needs`).
 - `design_change` is `null` unless the user changed part of the design this turn. `plan` is `null` until a plan exists.
 - `grounding_ok`: every number in `reply` matches a tool result or the conversation (lakh/crore words understood, 1.5% rounding allowed, counts below 13 exempt). On a mismatch the model rewrites once; if it still fails, `grounding_ok` is `false`. `numbers_checked` counts the numbers in `reply`.
 - If a Gemini call fails (overloaded, rate limit), the whole turn reruns on the next free model (`gemini-3.6-flash`, then `gemini-2.5-flash`); `model` names the one that answered.

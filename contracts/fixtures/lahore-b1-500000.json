@@ -19,7 +19,8 @@
       "include_ac_choice": false,
       "include_pv": false,
       "tariff_pkr_per_kwh": 60.0,
-      "buyback_pkr_per_kwh": null,
+      "buyback_pkr_per_kwh": 8.13,
+      "bill_yearly_kwh": null,
       "cop_cool": 3.0,
       "tariff_escalation_pct": 0.0,
       "discount_rate_pct": 0.0,
@@ -60,6 +61,7 @@
       ],
       "payback_years_ASSUMPTION": 0.63,
       "npv_10y_pkr_ASSUMPTION": 4242027.9,
+      "ten_year_cost_pkr_ASSUMPTION": 5835458.58,
       "peak_cooling_kw_SIMULATED": 70.4938,
       "suggested_ac_tons_SIMULATED": null,
       "heat_resilience": null,
@@ -105,6 +107,7 @@
         ],
         "payback_years_ASSUMPTION": 0.63,
         "npv_10y_pkr_ASSUMPTION": 4242027.9,
+        "ten_year_cost_pkr_ASSUMPTION": 5835458.58,
         "peak_cooling_kw_SIMULATED": 70.4938,
         "suggested_ac_tons_SIMULATED": null,
         "heat_resilience": null,
@@ -149,6 +152,7 @@
         ],
         "payback_years_ASSUMPTION": 0.63,
         "npv_10y_pkr_ASSUMPTION": 4257564.92,
+        "ten_year_cost_pkr_ASSUMPTION": 5835921.16,
         "peak_cooling_kw_SIMULATED": 70.4468,
         "suggested_ac_tons_SIMULATED": null,
         "heat_resilience": null,
@@ -193,6 +197,7 @@
         ],
         "payback_years_ASSUMPTION": 0.63,
         "npv_10y_pkr_ASSUMPTION": 4257564.92,
+        "ten_year_cost_pkr_ASSUMPTION": 5835921.16,
         "peak_cooling_kw_SIMULATED": 70.4468,
         "suggested_ac_tons_SIMULATED": null,
         "heat_resilience": null,
@@ -210,6 +215,7 @@
     },
     "next_100k": null,
     "conventional_rules_result": null,
-    "disclaimer": "SIMULATED energy for a 120 m² single-zone reference house. Prices and bills are illustrative ASSUMPTIONS. Calibrated ranges await paired EnergyPlus BENCHMARK data."
+    "calibration": null,
+    "disclaimer": "SIMULATED energy for a 120 m² single-zone reference house (bedroom-only use: a two-bedroom zone). Prices and bills are illustrative ASSUMPTIONS. Calibrated ranges await paired EnergyPlus BENCHMARK data."
   }
 }

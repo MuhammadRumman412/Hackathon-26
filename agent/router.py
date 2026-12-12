@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from agent import bill, gemini, tools
 from agent.grounding import numbers, ungrounded
 from api.models import RecommendRequest
+from src import engine
 
 MAX_ROUNDS = 6
 HISTORY_TURNS = 12
@@ -20,7 +21,9 @@ router.include_router(bill.router)
 
 SYSTEM = """You are Climate Plot's home energy assistant for Pakistani families.
 You help a family decide which upgrades (roof and wall insulation, window size, window overhangs,
-which way the house faces) cut their electricity bill most within an upgrade budget.
+which way the house faces, inverter ACs, rooftop solar) cut their electricity bill most for their
+money. The optimiser picks the lowest 10-year cost (upgrades plus ten years of bills) within the
+upgrade budget, so it may leave money unspent when nothing more pays back.
 
 Tools are your only source of numbers. Rules:
 - Never invent or work out a number yourself. Quote numbers exactly as a tool returned them
@@ -31,14 +34,19 @@ Tools are your only source of numbers. Rules:
 - No structural advice. Only these cities are modelled: Islamabad, Lahore, Karachi.
   For any other city or house size, say it isn't modelled yet.
 - AC habits: B0 all day whole house; B1 evenings and nights (6 pm to 8 am) whole house;
-  B2 only bedrooms at night is NOT supported yet (needs a bedroom model): say so and offer B1 or B3;
+  B2 only bedrooms at night (two bedrooms, 10 pm to 7 am; a simpler bedroom model, lower confidence);
   B3 both working, AC from 6 pm to midnight.
+- Solar: exported units earn an assumed net-billing rate, far below the price of a bought unit,
+  so panels pay best when the house uses the power itself. Inverter ACs cut AC electricity.
+- If the user gives the units from their last 12 months of bills, pass bill_yearly_kwh: the
+  typical house is then matched to their own use (matched_to_bill in the result).
 - Money words: 1 lakh = 100,000; 1 crore = 10,000,000. The budget is for upgrades only.
 - To run a plan you need city, AC habit and budget. If any is missing, call ask_user
   (one short question, may ask for several things at once). Retrofit (existing house) also needs
   the direction the house faces and its current window size (small, medium or large).
-- When the user dislikes part of the current design (windows, facing, insulation, overhangs),
-  call preview_design_change and tell them how the bill and saving change, and whether it still fits the budget.
+- When the user dislikes part of the current design (windows, facing, insulation, overhangs,
+  inverter ACs, solar size), call preview_design_change and tell them how the bill and saving change,
+  and whether it still fits the budget.
 - For "which direction" or "why this location" questions, call compare_facings or compare_cities
   and explain in plain words using the sun: west walls take the hot 2 to 6 pm sun, overhangs block
   high summer sun on south windows.
@@ -60,7 +68,7 @@ class Turn(BaseModel):
 
 class PlanState(BaseModel):
     inputs: RecommendRequest
-    design_key: str = Field(pattern=r"^(N|NE|E|SE|S|SW|W|NW)-(15|25|40)-(0|50)-(0|75)$")
+    design_key: str = Field(pattern=engine.KEY_PATTERN)
 
 
 class ChatRequest(BaseModel):

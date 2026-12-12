@@ -5,7 +5,15 @@ from pydantic import Field, model_validator
 
 from api.models import RecommendRequest
 from src import engine
-from src.costs import DEFAULTS, RATES
+from src.costs import (
+    AC_UNIT_PRICE,
+    AC_UNITS,
+    DEFAULTS,
+    INVERTER_COP,
+    PV_PRICE_PER_KWP,
+    PV_SIZES,
+    RATES,
+)
 
 app = FastAPI(title="ClimatePlot", version="2.0")
 routes = APIRouter()
@@ -19,14 +27,9 @@ def invalid(field, message):
 
 def supported(req):
     if req.behaviour not in engine.BEHAVIOURS:
-        invalid("behaviour", "Bedroom-only B2 needs a zoned model")
+        invalid("behaviour", "Unknown AC habit")
     if req.method not in ("cpsat", "exhaustive"):
         invalid("method", "Available methods are cpsat and exhaustive")
-    if req.include_ac_choice or req.include_pv:
-        invalid(
-            "include_pv" if req.include_pv else "include_ac_choice",
-            "AC upgrades and rooftop PV are outside this catalogue",
-        )
     # Bounds keep monetary calculations finite even for extreme inputs.
     for field, value in engine.settings(req).items():
         if abs(value) > 1e6 or (field == "cop_cool" and value < 0.01):
@@ -60,12 +63,25 @@ def meta():
             dict(key=k, group=g, name=k, name_ur=None)
             for k, g in zip(RATES, ("envelope", "glazing", "overhang"))
         ],
-        defaults={k + "_ASSUMPTION": v for k, v in DEFAULTS.items()}
-        | {"buyback_pkr_per_kwh_ASSUMPTION": None},
+        defaults={k + "_ASSUMPTION": v for k, v in DEFAULTS.items()},
         price_provenance={k: "ASSUMPTION (illustrative prototype rate)" for k in RATES},
         rates_pkr_per_m2_ASSUMPTION=RATES,
+        ac_upgrade=dict(
+            inverter_cop_ASSUMPTION=INVERTER_COP,
+            units_by_behaviour=AC_UNITS,
+            unit_price_pkr_ASSUMPTION=AC_UNIT_PRICE,
+        ),
+        solar=dict(
+            sizes_kwp=list(PV_SIZES),
+            price_pkr_per_kwp_ASSUMPTION=PV_PRICE_PER_KWP,
+            yield_kwh_per_year_SIMULATED={
+                s: {k: round(v) for k, v in sizes.items()} for s, sizes in engine.YIELD.items()
+            },
+            weather=engine.SOLAR_WEATHER,
+        ),
         floor_area_m2=120,
         weather=dict(source=engine.WEATHER_SOURCE, period=engine.WEATHER_PERIOD),
+        weather_by_behaviour=engine.WEATHER_BY_BEHAVIOUR,
         disclaimer=engine.NOTE,
     )
 
@@ -87,6 +103,11 @@ def pareto(
     plot_facing: Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"] | None = None,
     current_wwr: float | None = None,
     cop_cool: float | None = Query(None, gt=0),
+    include_ac_choice: bool = False,
+    include_pv: bool = False,
+    tariff_pkr_per_kwh: float | None = Query(None, ge=0),
+    buyback_pkr_per_kwh: float | None = Query(None, ge=0),
+    bill_yearly_kwh: float | None = Query(None, gt=0, le=200000),
 ):
     if mode == "retrofit" and (plot_facing is None or current_wwr is None):
         invalid("plot_facing", "Retrofit requires facing and window ratio")
@@ -100,24 +121,37 @@ def pareto(
         plot_facing=plot_facing,
         current_wwr=current_wwr,
         cop_cool=cop_cool,
+        include_ac_choice=include_ac_choice,
+        include_pv=include_pv,
+        tariff_pkr_per_kwh=tariff_pkr_per_kwh,
+        buyback_pkr_per_kwh=buyback_pkr_per_kwh,
+        bill_yearly_kwh=bill_yearly_kwh,
     )
     supported(req)
-    cost, energy = "incremental_cost_pkr_ASSUMPTION", "annual_kwh_SIMULATED"
+    cost, energy, bill = (
+        "incremental_cost_pkr_ASSUMPTION",
+        "annual_kwh_SIMULATED",
+        "annual_bill_pkr_ASSUMPTION",
+    )
     points, designs = [], []
+    # The frontier is the lowest bill each amount of money buys (solar exports lower the bill
+    # without lowering the units bought, so bill and units can disagree).
     for card in sorted(
-        engine.cards(req), key=lambda c: (c[cost], c[energy], c["design_key"])
+        engine.cards(req), key=lambda c: (c[cost], c[bill], c["design_key"])
     ):
-        point = {k: card[k] for k in ("design_key", cost, energy)}
+        point = {k: card[k] for k in ("design_key", cost, energy, bill)}
         designs.append(point)
-        if not points or card[energy] < points[-1][energy]:
+        if not points or card[bill] < points[-1][bill]:
             points.append(point)
     return dict(api_version=app.version, points=points, designs=designs)
 
 
 @routes.get("/geometry/{design_key}")
 def geometry(design_key: str):
-    if design_key not in engine.TABLE["LHR", "B0"]:
-        raise HTTPException(404, "Unknown design key")
+    try:
+        envelope, _, _ = engine.parse_key(design_key)
+    except ValueError:
+        raise HTTPException(404, "Unknown design key") from None
     return dict(
         schema="climateplot.geometry/v1",
         design_key=design_key,
@@ -126,7 +160,7 @@ def geometry(design_key: str):
         depth=10,
         height=3,
         conceptual=True,
-        options=engine.options(design_key),
+        options=engine.options(envelope),
     )
 
 

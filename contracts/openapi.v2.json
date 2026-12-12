@@ -162,6 +162,95 @@
               ],
               "title": "Current Wwr"
             }
+          },
+          {
+            "name": "cop_cool",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cop Cool"
+            }
+          },
+          {
+            "name": "include_ac_choice",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Ac Choice"
+            }
+          },
+          {
+            "name": "include_pv",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Pv"
+            }
+          },
+          {
+            "name": "tariff_pkr_per_kwh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tariff Pkr Per Kwh"
+            }
+          },
+          {
+            "name": "buyback_pkr_per_kwh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Buyback Pkr Per Kwh"
+            }
+          },
+          {
+            "name": "bill_yearly_kwh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 200000,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bill Yearly Kwh"
+            }
           }
         ],
         "responses": {
@@ -294,10 +383,160 @@
           }
         }
       }
+    },
+    "/api/agent/read-bill": {
+      "post": {
+        "summary": "Read Bill",
+        "operationId": "read_bill_api_agent_read_bill_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/chat": {
+      "post": {
+        "summary": "Chat",
+        "operationId": "chat_api_agent_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BillRequest": {
+        "properties": {
+          "image_base64": {
+            "type": "string",
+            "maxLength": 8000000,
+            "minLength": 1,
+            "title": "Image Base64"
+          },
+          "mime_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Mime Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_base64",
+          "mime_type"
+        ],
+        "title": "BillRequest"
+      },
+      "ChatRequest": {
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur"
+            ],
+            "title": "Locale",
+            "default": "en"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "title": "History",
+            "default": []
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ChatRequest"
+      },
       "CityRequest": {
         "properties": {
           "station": {
@@ -423,6 +662,19 @@
             ],
             "title": "Buyback Pkr Per Kwh"
           },
+          "bill_yearly_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Yearly Kwh"
+          },
           "cop_cool": {
             "anyOf": [
               {
@@ -499,6 +751,24 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "PlanState": {
+        "properties": {
+          "inputs": {
+            "$ref": "#/components/schemas/RecommendRequest"
+          },
+          "design_key": {
+            "type": "string",
+            "pattern": "^(N|NE|E|SE|S|SW|W|NW)-(15|25|40)-(0|50)-(0|75)(-INV)?(-PV(3|5|8))?$",
+            "title": "Design Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "inputs",
+          "design_key"
+        ],
+        "title": "PlanState"
       },
       "RecommendRequest": {
         "properties": {
@@ -632,6 +902,19 @@
               }
             ],
             "title": "Buyback Pkr Per Kwh"
+          },
+          "bill_yearly_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Yearly Kwh"
           },
           "cop_cool": {
             "anyOf": [
@@ -831,6 +1114,19 @@
             ],
             "title": "Buyback Pkr Per Kwh"
           },
+          "bill_yearly_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Yearly Kwh"
+          },
           "cop_cool": {
             "anyOf": [
               {
@@ -934,6 +1230,29 @@
           "requested_wwr"
         ],
         "title": "Revision"
+      },
+      "Turn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "Turn"
       },
       "ValidationError": {
         "properties": {

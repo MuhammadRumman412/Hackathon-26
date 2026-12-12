@@ -19,6 +19,8 @@ class RecommendRequest(BaseModel):
     include_pv: bool = False
     tariff_pkr_per_kwh: float | None = Field(None, ge=0)
     buyback_pkr_per_kwh: float | None = Field(None, ge=0)
+    # Units the family used over the last 12 months (from their bill): scales the typical house.
+    bill_yearly_kwh: float | None = Field(None, gt=0, le=200000)
     cop_cool: float | None = Field(None, gt=0)
     tariff_escalation_pct: float | None = Field(None, gt=-100)
     discount_rate_pct: float | None = Field(None, gt=-100)

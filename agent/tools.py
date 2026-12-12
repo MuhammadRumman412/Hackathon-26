@@ -17,20 +17,26 @@ _PLAN_PARAMS = {
         "type": "string",
         "enum": ["B0", "B1", "B2", "B3"],
         "description": "B0 AC all day, whole house; B1 evenings and nights 6 pm-8 am, whole house; "
-        "B2 only bedrooms at night (not supported yet); B3 both working, AC 6 pm-midnight",
+        "B2 only bedrooms at night (10 pm-7 am, two bedrooms); B3 both working, AC 6 pm-midnight",
     },
     "budget_pkr": {"type": "number", "description": "Upgrade budget in PKR (1 lakh = 100000)"},
     "mode": {"type": "string", "enum": ["new_build", "retrofit"], "description": "Default new_build"},
     "plot_facing": {"type": "string", "enum": FACINGS, "description": "Direction the house front faces. Leave out to let the optimiser choose (new build only)"},
     "current_wwr": {"type": "number", "enum": [0.15, 0.25, 0.4], "description": "Retrofit only: current window size small 0.15, medium 0.25, large 0.40"},
     "tariff_pkr_per_kwh": {"type": "number", "description": "Only if the user gives their own electricity rate"},
+    "bill_yearly_kwh": {"type": "number", "description": "Only if the user gives the units they used over the last 12 months"},
+    "include_ac_choice": {"type": "boolean", "description": "Consider replacing the ACs with inverter ACs. Default true"},
+    "include_pv": {"type": "boolean", "description": "Consider rooftop solar (3, 5 or 8 kW). Default true"},
 }
+# The website's planner considers inverter ACs and solar unless the family turns them off.
+_DEFAULT_CHOICES = {"include_ac_choice": True, "include_pv": True}
 
 DECLARATIONS = [
     {
         "name": "recommend_plan",
-        "description": "Run the optimiser: the best mix of insulation, window size, overhangs and facing "
-        "for this city, AC habit and upgrade budget. Returns simulated energy and assumed costs.",
+        "description": "Run the optimiser: the mix of insulation, window size, overhangs, facing, inverter "
+        "ACs and rooftop solar with the lowest 10-year cost (upgrades + bills) within the upgrade budget, "
+        "for this city and AC habit. Returns simulated energy and assumed costs.",
         "parameters_json_schema": {
             "type": "object",
             "properties": _PLAN_PARAMS,
@@ -48,6 +54,8 @@ DECLARATIONS = [
                 "window_size": {"type": "string", "enum": list(WINDOWS)},
                 "insulation": {"type": "boolean", "description": "true = 50 mm roof and wall insulation"},
                 "overhang": {"type": "boolean", "description": "true = 0.75 m window overhangs"},
+                "inverter_ac": {"type": "boolean", "description": "true = replace the ACs with inverter ACs"},
+                "solar_kw": {"type": "integer", "enum": [0, 3, 5, 8], "description": "Rooftop solar size in kW, 0 = none"},
             },
         },
     },
@@ -129,6 +137,10 @@ def summary(card, tariff):
         saving_pct_SIMULATED=card["saving_pct_SIMULATED"],
         payback_years_ASSUMPTION=card["payback_years_ASSUMPTION"],
         npv_10y_pkr_ASSUMPTION=round(card["npv_10y_pkr_ASSUMPTION"]),
+        inverter_acs=(card["ac"] or {}).get("choice") == "inverter_upgrade",
+        solar_kw=(card["pv"] or {}).get("kwp", 0),
+        solar_units_made_per_year_SIMULATED=round(card["pv"]["yield_kwh_SIMULATED"]) if card["pv"] else None,
+        solar_units_exported_per_year_SIMULATED=round(card["pv"]["export_kwh_SIMULATED"]) if card["pv"] else None,
     )
 
 
@@ -137,7 +149,7 @@ def _tariff(req):
 
 
 def recommend_plan(args, state):
-    req = _request(args)
+    req = _request(_DEFAULT_CHOICES | args)
     try:
         result = engine.recommend(req)
     except ValueError as err:
@@ -155,35 +167,52 @@ def recommend_plan(args, state):
         alternatives=[summary(c, tariff) for c in result["alternatives"]],
         next_100k=nxt,
         note=result["disclaimer"],
+        matched_to_bill=result["calibration"],
     )
 
 
-def _key(facing, wwr, insulated, overhang):
-    return f"{facing}-{round(wwr * 100)}-{50 if insulated else 0}-{75 if overhang else 0}"
+def _key(facing, wwr, insulated, overhang, inverter=False, kwp=0):
+    return (
+        f"{facing}-{round(wwr * 100)}-{50 if insulated else 0}-{75 if overhang else 0}"
+        + ("-INV" if inverter else "")
+        + (f"-PV{kwp}" if kwp else "")
+    )
 
 
 def preview_design_change(args, state):
     if state.inputs is None or state.design_key is None:
         raise ToolError("No plan yet. Run recommend_plan first.")
     inputs = dict(state.inputs)
-    facing, window, thickness, depth = state.design_key.split("-")
+    envelope, inverter, kwp = engine.parse_key(state.design_key)
+    facing, window, thickness, depth = envelope.split("-")
     wwr = int(window) / 100
     if inputs["mode"] == "retrofit" and (
         args.get("facing", facing) != facing
         or WINDOWS.get(args.get("window_size"), wwr) != wwr
     ):
         raise ToolError("In an existing house the facing and window size are fixed")
+    new_inverter = bool(args.get("inverter_ac", inverter))
+    new_kwp = int(args.get("solar_kw", kwp))
+    if new_kwp not in (0, *engine.PV_SIZES):
+        raise ToolError("Solar comes in 3, 5 or 8 kW")
     new_key = _key(
         args.get("facing", facing),
         WINDOWS.get(args.get("window_size"), wwr),
         args.get("insulation", thickness == "50"),
         args.get("overhang", depth == "75"),
+        new_inverter,
+        new_kwp,
     )
     if new_key == state.design_key:
         raise ToolError("That is already the current design")
     # A new build may face any way; the plot facing follows the house.
     if inputs["mode"] == "new_build" and inputs["plot_facing"] is not None:
         inputs["plot_facing"] = new_key.split("-")[0]
+    # Asking about inverter ACs or solar brings them into the plan's catalogue.
+    if new_inverter or inverter:
+        inputs["include_ac_choice"] = True
+    if new_kwp or kwp:
+        inputs["include_pv"] = True
     req = _request(inputs)
     cards = {c["design_key"]: c for c in engine.cards(req.model_copy(update={"plot_facing": None}))}
     if state.design_key not in cards or new_key not in cards:
@@ -218,7 +247,7 @@ def preview_design_change(args, state):
 def compare_cities(args, state):
     main = _api()
     try:
-        result = main.compare(main.CityRequest(**args))
+        result = main.compare(main.CityRequest(**(_DEFAULT_CHOICES | args)))
     except ValidationError as err:
         raise ToolError("; ".join(e["msg"] for e in err.errors())) from None
     except HTTPException as err:
@@ -251,7 +280,7 @@ def _with_gaps(rows):
 def compare_facings(args, state):
     rows = []
     for facing in FACINGS:
-        req = _request(args | {"plot_facing": facing, "mode": "new_build"})
+        req = _request(_DEFAULT_CHOICES | args | {"plot_facing": facing, "mode": "new_build"})
         try:
             best = engine.recommend(req)["recommended"]
         except ValueError as err:

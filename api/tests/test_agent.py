@@ -66,7 +66,8 @@ def test_plan_reply_quotes_engine_numbers(monkeypatch):
         return text(f"Monthly bill about Rs {best['monthly_bill_pkr_ASSUMPTION']:,}, saving {best['saving_pct_SIMULATED']}%.")
 
     body = chat(monkeypatch, call("recommend_plan", **PLAN), reply).json()
-    expected = engine.recommend(RecommendRequest(**PLAN))["recommended"]
+    # The assistant considers inverter ACs and solar unless told not to, like the planner.
+    expected = engine.recommend(RecommendRequest(**PLAN, include_ac_choice=True, include_pv=True))["recommended"]
     assert body["recommendation"]["recommended"]["design_key"] == expected["design_key"]
     assert body["plan"]["design_key"] == expected["design_key"]
     assert body["grounding_ok"] is True and body["numbers_checked"] >= 2
@@ -115,11 +116,26 @@ def test_tool_errors_reach_the_model(monkeypatch):
 
     def reply(contents):
         seen.update(last_tool_result(contents))
-        return text("Bedroom-only cooling isn't modelled yet.")
+        return text("Which way does your house face, and how big are its windows?")
 
-    body = chat(monkeypatch, call("recommend_plan", **(PLAN | {"behaviour": "B2"})), reply).json()
-    assert "zoned model" in seen["error"]
+    body = chat(monkeypatch, call("recommend_plan", **(PLAN | {"mode": "retrofit"})), reply).json()
+    assert "Retrofit requires" in seen["error"]
     assert body["recommendation"] is None
+
+
+def test_design_change_adds_solar_and_inverter(monkeypatch):
+    best = engine.recommend(RecommendRequest(**PLAN))["recommended"]
+    plan = dict(inputs=PLAN, design_key=best["design_key"])
+    body = chat(
+        monkeypatch,
+        call("preview_design_change", inverter_ac=True, solar_kw=5),
+        text("Done."),
+        plan=plan,
+    ).json()
+    after = body["design_change"]["after"]
+    assert after["design_key"] == best["design_key"] + "-INV-PV5" == body["plan"]["design_key"]
+    assert after["ac"]["choice"] == "inverter_upgrade" and after["pv"]["kwp"] == 5
+    assert body["plan"]["inputs"]["include_ac_choice"] and body["plan"]["inputs"]["include_pv"]
 
 
 def test_plan_from_a_link_is_checked(monkeypatch):

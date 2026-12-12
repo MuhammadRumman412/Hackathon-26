@@ -10,3 +10,5 @@
 !data/
 !data/engine/
 !data/engine/annual.csv
+!data/engine/bedrooms.csv
+!data/engine/solar.csv
