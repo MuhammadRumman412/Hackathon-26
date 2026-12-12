@@ -1,4 +1,6 @@
-import { Component, Suspense, lazy, type ReactNode } from "react";
+import { Suspense, lazy } from "react";
+import { loadPassiveScene } from "../../lib/chunks";
+import { ViewerBoundary } from "../ViewerBoundary";
 import type { Season } from "../house3d/sun";
 import type { PassiveDesign, Reason } from "./types";
 
@@ -20,24 +22,9 @@ export interface PassiveHouseProps {
   description: string;
 }
 
-const PassiveScene = lazy(() => import("./PassiveScene"));
+const PassiveScene = lazy(loadPassiveScene);
 
 const FILL = "flex aspect-[16/11] w-full items-center justify-center bg-ground p-4 text-center text-sm text-ink-soft";
-
-class WebGLBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    if (this.state.failed) {
-      return <p className={FILL}>The 3D view needs WebGL, which this browser has turned off.</p>;
-    }
-    return this.props.children;
-  }
-}
 
 export function PassiveHouse({
   design,
@@ -51,7 +38,7 @@ export function PassiveHouse({
 }: PassiveHouseProps) {
   return (
     <figure className={`relative m-0 flex flex-col ${className}`}>
-      <WebGLBoundary>
+      <ViewerBoundary fillClassName={FILL}>
         <Suspense
           fallback={
             <div className={FILL} aria-hidden="true">
@@ -68,7 +55,7 @@ export function PassiveHouse({
             canvasClassName={canvasClassName}
           />
         </Suspense>
-      </WebGLBoundary>
+      </ViewerBoundary>
       <figcaption className="sr-only">{description}</figcaption>
     </figure>
   );

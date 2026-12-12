@@ -7,6 +7,7 @@ import { BillReader } from "../components/BillReader";
 import { Label } from "../components/Label";
 import { GoogleMapsPin } from "../components/GoogleMapsPin";
 import type { PlotMapProps } from "../components/PlotMap";
+import { loadPlotMap } from "../lib/chunks";
 import { formatPkr } from "../lib/format";
 import {
   BUDGET_MAX,
@@ -24,9 +25,9 @@ import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES, behaviourTitle, cityName, 
 const STEP_TITLES = ["City", "House", "Direction", "AC use", "Budget"];
 const LAST = STEP_COUNT - 1;
 const MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
-// Google Maps loads only when the family opens the plot finder.
+// Google Maps loads only when the family opens the plot finder (our part of it is prefetched).
 const PlotMap = lazy(() =>
-  import("../components/PlotMap").catch(() => ({
+  loadPlotMap().catch(() => ({
     default: () => (
       <p role="alert" className="mt-6 rounded-md border border-alert/60 bg-paper p-4 text-sm">
         Google Maps couldn't load right now. Pick the direction on the compass below instead.

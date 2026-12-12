@@ -1,4 +1,6 @@
-import { Component, Suspense, lazy, type ReactNode } from "react";
+import { Suspense, lazy } from "react";
+import { loadHouseScene } from "../../lib/chunks";
+import { ViewerBoundary } from "../ViewerBoundary";
 
 export interface HouseOptions {
   /** The compass direction the FRONT of the house faces. */
@@ -29,24 +31,9 @@ export interface House3DProps {
   description: string;
 }
 
-const HouseScene = lazy(() => import("./HouseScene"));
+const HouseScene = lazy(loadHouseScene);
 
 const FILL = "flex h-full min-h-[280px] w-full flex-1 items-center justify-center bg-ground p-4 text-center text-sm text-ink-soft";
-
-class WebGLBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    if (this.state.failed) {
-      return <p className={FILL}>The 3D view needs WebGL, which this browser has turned off.</p>;
-    }
-    return this.props.children;
-  }
-}
 
 export function House3D({
   options,
@@ -59,7 +46,7 @@ export function House3D({
 }: House3DProps) {
   return (
     <figure className={`relative m-0 flex flex-col ${className}`}>
-      <WebGLBoundary>
+      <ViewerBoundary fillClassName={FILL}>
         <Suspense
           fallback={
             <div className={FILL} aria-hidden="true">
@@ -69,7 +56,7 @@ export function House3D({
         >
           <HouseScene options={options} lat={lat} solarKwp={solarKwp} autoPlay={autoPlay} canvasClassName={canvasClassName} />
         </Suspense>
-      </WebGLBoundary>
+      </ViewerBoundary>
       <figcaption className="sr-only">{description}</figcaption>
     </figure>
   );

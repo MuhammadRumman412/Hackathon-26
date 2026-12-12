@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import "lenis/dist/lenis.css";
 import "./index.css";
+import { prefetchChunks, reloadOnStaleBuild } from "./lib/chunks";
 import { AboutScience } from "./pages/AboutScience";
 import { Chat } from "./pages/Chat";
 import { Design } from "./pages/Design";
@@ -13,6 +14,9 @@ import { NotFound } from "./pages/NotFound";
 import { Plan } from "./pages/Plan";
 import { Results } from "./pages/Results";
 import { MyPlans, SharedPlan } from "./pages/SavedPlans";
+
+reloadOnStaleBuild();
+prefetchChunks();
 
 const router = createBrowserRouter([
   {
