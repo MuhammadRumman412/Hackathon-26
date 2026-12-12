@@ -3,12 +3,12 @@ import { COLORS } from "./palette";
 
 // The backend's reference house, in metres (1 unit = 1 m).
 // Built with the front facade facing +Z (south); the parent rotates it.
-const WIDTH = 12; // front facade length, along X
-const DEPTH = 10; // along Z
-const HEIGHT = 3; // top of roof slab
+export const WIDTH = 12; // front facade length, along X
+export const DEPTH = 10; // along Z
+export const HEIGHT = 3; // top of roof slab
 const WALL_T = 0.25;
 const SLAB_T = 0.15;
-const PARAPET_H = 0.3;
+export const PARAPET_H = 0.3;
 const PARAPET_T = 0.15;
 const INSULATION_T = 0.12; // exaggerated so it reads at a glance
 const BAND_TOP = 2.4;

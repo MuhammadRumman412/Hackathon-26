@@ -2,11 +2,12 @@
 import type { BehaviourKey, Facing, Mode, RecommendRequest, ResolvedInputs, StationKey } from "../api/types";
 import { BEHAVIOURS, FACINGS, STATIONS, WINDOW_SIZES, type WindowSize } from "./vocab";
 
-// The most expensive design in the catalogue costs about Rs 5.9 lakh, so Rs 10 lakh covers every option.
-export const BUDGET_MAX = 1_000_000;
+// The most expensive option set (insulation, shading, three inverter ACs fitted in an existing house and 8 kW of
+// solar) costs about Rs 17 lakh, so Rs 20 lakh covers every option.
+export const BUDGET_MAX = 2_000_000;
 export const BUDGET_STEP = 10_000;
 export const BUDGET_DEFAULT = 500_000;
-export const BUDGET_PRESETS = [100_000, 250_000, 400_000, 600_000];
+export const BUDGET_PRESETS = [100_000, 250_000, 500_000, 1_000_000, 1_500_000];
 
 export interface PlanState {
   station: StationKey | null;
@@ -18,6 +19,12 @@ export interface PlanState {
   budget: number;
   tariff: number | null;
   cop: number | null;
+  /** Let the optimiser swap in inverter ACs. */
+  inverter: boolean;
+  /** Let the optimiser add rooftop solar. */
+  solar: boolean;
+  /** Units used over the last 12 months, from the family's bill. */
+  billKwh: number | null;
 }
 
 export const STEP_COUNT = 5;
@@ -48,6 +55,9 @@ export function readPlan(q: URLSearchParams): PlanState {
         : BUDGET_DEFAULT,
     tariff: positive(q.get("tariff")),
     cop: positive(q.get("cop")),
+    inverter: q.get("inv") !== "0",
+    solar: q.get("pv") !== "0",
+    billKwh: positive(q.get("units")),
   };
 }
 
@@ -61,6 +71,9 @@ export function writePlan(p: PlanState): URLSearchParams {
   q.set("budget", String(p.budget));
   if (p.tariff !== null) q.set("tariff", String(p.tariff));
   if (p.cop !== null) q.set("cop", String(p.cop));
+  if (!p.inverter) q.set("inv", "0");
+  if (!p.solar) q.set("pv", "0");
+  if (p.billKwh !== null) q.set("units", String(p.billKwh));
   return q;
 }
 
@@ -84,6 +97,9 @@ export function toRequest(p: PlanState): RecommendRequest | null {
     current_wwr: p.mode === "retrofit" ? (WINDOW_SIZES.find((w) => w.key === p.windows)?.wwr ?? null) : null,
     tariff_pkr_per_kwh: p.tariff,
     cop_cool: p.cop,
+    include_ac_choice: p.inverter,
+    include_pv: p.solar,
+    bill_yearly_kwh: p.billKwh,
   };
 }
 
@@ -100,10 +116,14 @@ export function requestToQuery(r: RecommendRequest | ResolvedInputs): URLSearchP
     budget: r.budget_pkr,
     tariff: r.tariff_pkr_per_kwh ?? null,
     cop: r.cop_cool ?? null,
+    inverter: r.include_ac_choice ?? false,
+    solar: r.include_pv ?? false,
+    billKwh: r.bill_yearly_kwh ?? null,
   });
 }
 
-const DESIGN_KEY = /^(N|NE|E|SE|S|SW|W|NW)-(15|25|40)-(0|50)-(0|75)$/;
+// Envelope "NW-15-50-75", then "-INV" for inverter ACs and "-PV3" / "-PV5" / "-PV8" for rooftop solar.
+const DESIGN_KEY = /^(N|NE|E|SE|S|SW|W|NW)-(15|25|40)-(0|50)-(0|75)(-INV)?(-PV(3|5|8))?$/;
 
 /** Link to the chat about one design of a plan: the plan query plus the design's key. */
 export function chatQuery(q: URLSearchParams, designKey: string): URLSearchParams {

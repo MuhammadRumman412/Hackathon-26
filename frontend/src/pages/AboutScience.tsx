@@ -8,6 +8,9 @@ import { weatherLabel } from "../lib/vocab";
 export function AboutScience() {
   const meta = useQuery({ queryKey: ["meta"], queryFn: getMeta, retry: 1 });
   const d = meta.data?.defaults;
+  const ac = meta.data?.ac_upgrade;
+  const solar = meta.data?.solar;
+  const b2Weather = meta.data?.weather_by_behaviour?.B2;
   const rate = (key: string) => {
     const value = meta.data?.rates_pkr_per_m2_ASSUMPTION?.[key];
     return value === undefined ? null : `${formatPkr(value)} per m²`;
@@ -44,12 +47,14 @@ export function AboutScience() {
           <Step n={2} title="Simulation">
             An hourly heat model of a 12 × 10 m, 3 m high single-storey house runs every combination of 8 directions, 3
             window sizes (15%, 25% or 40% of each wall), roof and wall insulation (none or 50 mm) and window shading
-            (none or 0.75 m overhangs). That is 96 houses per city, each for three ways families run the AC. Rooms are
-            cooled to 26 °C and heated to 20 °C while the AC is on.
+            (none or 0.75 m overhangs). That is 96 houses per city, each for four ways families run the AC. Rooms are
+            cooled to 26 °C and heated to 20 °C while the AC is on. Each house can also get inverter ACs and 3, 5 or 8
+            kW of rooftop solar.
           </Step>
           <Step n={3} title="Choosing">
-            Google OR-Tools' CP-SAT solver picks the design with the lowest yearly bill whose upgrade cost fits your
-            budget, breaking ties by the lower cost. It then checks what Rs 1 lakh more would add.
+            Google OR-Tools' CP-SAT solver picks the design with the lowest 10-year cost (the upgrade plus 10 years of
+            bills) whose upgrade cost fits your budget. So it can leave part of the budget unspent when spending more
+            wouldn't pay for itself within 10 years. It then checks what Rs 1 lakh more would add.
           </Step>
           <Step n={4} title="Comparing">
             Savings are measured against a typical house facing the same way: medium windows, no insulation, no
@@ -70,7 +75,84 @@ export function AboutScience() {
           <Row label="50 mm insulation" value={rate("50 mm insulation")} />
           <Row label="Extra glazing above 15%" value={rate("Additional glazing")} />
           <Row label="Window overhangs" value={rate("Overhang")} />
+          <Row
+            label="Inverter AC, existing house"
+            value={ac ? `${formatPkr(ac.unit_price_pkr_ASSUMPTION.retrofit)} per unit, fitted` : null}
+          />
+          <Row
+            label="Inverter AC, new house"
+            value={ac ? `${formatPkr(ac.unit_price_pkr_ASSUMPTION.new_build)} extra per unit` : null}
+          />
+          <Row
+            label="Rooftop solar"
+            value={solar ? `${formatPkr(solar.price_pkr_per_kwp_ASSUMPTION)} per kW, installed` : null}
+          />
+          <Row
+            label="Solar units sold to the grid"
+            value={d?.buyback_pkr_per_kwh_ASSUMPTION ? `Rs ${d.buyback_pkr_per_kwh_ASSUMPTION} per unit` : null}
+          />
         </dl>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-2xl font-bold">Matching to your bill</h2>
+        <p>
+          The typical house is a whole 120 m² house used the way you picked, so its bill can be far from yours. Add the
+          units from your bill's last 12 months and Climate Plot scales the typical house to use the same units a year.
+          It scales the heating and AC part and keeps lights and appliances as they are. If your units are below what
+          lights and appliances alone would use, it scales the whole house instead.
+        </p>
+        <p>
+          The typical bill then equals your real average bill, and every design is scaled by the same factors. It is
+          still a model of a reference house, not of your house.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-2xl font-bold">Inverter ACs</h2>
+        <p>
+          An inverter AC is assumed to cool with a seasonal efficiency (COP) of {ac ? ac.inverter_cop_ASSUMPTION : "…"},
+          against {d ? d.cop_cool_ASSUMPTION : "…"} for the AC you have now. Savings on heating are left out. A whole
+          house needs {ac ? ac.units_by_behaviour.B1 : "…"} units; cooling only the bedrooms needs{" "}
+          {ac ? ac.units_by_behaviour.B2 : "…"}. For an existing house the price is a 1.5-ton DC inverter AC, fitted.
+          For a new house it is only the extra over a fixed-speed AC, which you would buy anyway.{" "}
+          <Label kind="ASSUMPTION" />
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-2xl font-bold">Rooftop solar</h2>
+        <p>
+          Panels are on-grid with no battery, facing south at a 20° tilt, with 14% system and 4% inverter losses. Their
+          output is simulated hour by hour from the year's weather, and the part made while the house is using power
+          is used at home. A unit the house uses itself saves the full price. A unit sent to the grid earns{" "}
+          {d?.buyback_pkr_per_kwh_ASSUMPTION ? `Rs ${d.buyback_pkr_per_kwh_ASSUMPTION}` : "the buyback rate"} under net
+          billing (NEPRA Prosumer Regulations 2026, in force since 9 February 2026). Not every connection qualifies, so
+          check with your electricity company. <Label kind="SIMULATED" /> <Label kind="ASSUMPTION" />
+        </p>
+        <p>
+          With solar, the energy shown is the units bought from the grid, and the bill is those units at your price
+          minus the exported units at the buyback rate.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-2xl font-bold">Only bedrooms at night</h2>
+        <p>
+          For this AC pattern the model splits the house in two: two 15 m² bedrooms (a quarter of the house) cooled from
+          10 pm to 7 am, and the rest of the house, which floats with the weather. Heat passes between them through the
+          inside walls (100 W/K). Because this is a simpler two-zone model, these plans are marked lower confidence.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-2xl font-bold">Where the weather comes from</h2>
+        <p>
+          Whole-house AC patterns use hourly 2023 ERA5-Land weather read through Google Earth Engine
+          {meta.data?.weather ? ` (${weatherLabel(meta.data.weather)})` : ""}. The bedroom-only model and the solar
+          output use 2023 ERA5 weather through Open-Meteo: temperature from ERA5-Land, sunshine from ERA5
+          {b2Weather ? ` (${b2Weather.source}, ${b2Weather.period})` : ""}.
+        </p>
       </section>
 
       <section className="space-y-4">
@@ -96,7 +178,8 @@ export function AboutScience() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Your house is not the reference house. Size, shading from neighbours and how well it's built all change the result.</li>
           <li>The model treats the house as one room and ignores humidity, so Karachi's sticky heat is underplayed.</li>
-          <li>Cooling only the bedrooms, rooftop solar and an inverter AC upgrade need a bigger model and come later.</li>
+          <li>Cooling only the bedrooms uses a simple two-zone model, not a room-by-room one.</li>
+          <li>Solar output ignores shade from water tanks and neighbouring buildings.</li>
           <li>Bills use one flat price per unit. Real Pakistani tariffs rise in slabs, so big savings can be worth more.</li>
           <li>Climate Plot gives no structural advice. Ask an engineer before adding weight to a roof or changing walls.</li>
           <li>The 3D model is conceptual, not a construction drawing.</li>

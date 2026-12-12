@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import type { ParetoPoint } from "../api/types";
-import { designSummary, optionsFromKey } from "../lib/design";
+import { designSummary } from "../lib/design";
 import { formatPkr } from "../lib/format";
 
 const W = 720;
@@ -20,14 +20,14 @@ interface Props {
 export function DesignChart({ designs, frontier, tariff, budget, chosenKey, typicalKwh }: Props) {
   const titleId = useId();
   const [active, setActive] = useState<ParetoPoint | null>(null);
-  const bill = (p: ParetoPoint) => (p.annual_kwh_SIMULATED * tariff) / 12;
+  // Designs with solar earn back exported units, so their bill is less than grid units × price.
+  const bill = (p: ParetoPoint) => (p.annual_bill_pkr_ASSUMPTION ?? p.annual_kwh_SIMULATED * tariff) / 12;
   const typical = (typicalKwh * tariff) / 12;
 
   const costs = designs.map((d) => d.incremental_cost_pkr_ASSUMPTION);
   const bills = [...designs.map(bill), typical];
   const xMax = niceCeil(Math.max(...costs, Math.min(budget, Math.max(...costs) * 1.15)));
-  const yMin = niceFloor(Math.min(...bills) * 0.92);
-  const yMax = niceCeil(Math.max(...bills) * 1.04);
+  const [yMin, yMax] = yRange(Math.min(...bills), Math.max(...bills));
   const x = (v: number) => PAD.left + (v / xMax) * (W - PAD.left - PAD.right);
   const y = (v: number) => H - PAD.bottom - ((v - yMin) / (yMax - yMin)) * (H - PAD.top - PAD.bottom);
   const chosen = designs.find((d) => d.design_key === chosenKey);
@@ -120,7 +120,7 @@ export function DesignChart({ designs, frontier, tariff, budget, chosenKey, typi
             r={7}
             tabIndex={0}
             role="img"
-            aria-label={`${designSummary(optionsFromKey(p.design_key))}: costs ${formatPkr(p.incremental_cost_pkr_ASSUMPTION)}, bill ${formatPkr(bill(p))} a month`}
+            aria-label={`${designSummary(p.design_key)}: costs ${formatPkr(p.incremental_cost_pkr_ASSUMPTION)}, bill ${formatPkr(bill(p))} a month`}
             className="cursor-pointer fill-shade stroke-paper outline-none focus-visible:stroke-ink"
             strokeWidth={2}
             onPointerEnter={() => setActive(p)}
@@ -149,7 +149,7 @@ export function DesignChart({ designs, frontier, tariff, budget, chosenKey, typi
           <>
             <span className="font-semibold text-ink">
               {shown === chosen && !active ? "Your plan: " : ""}
-              {designSummary(optionsFromKey(shown.design_key))}.
+              {designSummary(shown.design_key)}.
             </span>{" "}
             Costs {formatPkr(shown.incremental_cost_pkr_ASSUMPTION)}, bill {formatPkr(bill(shown))} a month.
           </>
@@ -171,9 +171,12 @@ function niceCeil(v: number) {
   const step = niceStep(v) / 4;
   return Math.ceil(v / step) * step || 1;
 }
-function niceFloor(v: number) {
-  const step = niceStep(v) / 4;
-  return Math.floor(v / step) * step;
+/** Bill axis with a little room above and below; never below Rs 0 unless a bill is (solar exports can do that). */
+function yRange(min: number, max: number): [number, number] {
+  const span = max - min || Math.abs(max) || 1;
+  const step = niceStep(span / 4);
+  const lo = Math.floor((min - span * 0.06) / step) * step;
+  return [min >= 0 ? Math.max(0, lo) : lo, Math.ceil((max + span * 0.04) / step) * step];
 }
 function ticks(min: number, max: number, count: number) {
   const step = niceStep((max - min) / count);

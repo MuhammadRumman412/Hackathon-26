@@ -69,7 +69,7 @@ async function errorMessage(res: Response): Promise<string> {
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 /** Query string from the defined entries only. */
-function query(params: Record<string, string | number | null | undefined>): string {
+function query(params: Record<string, string | number | boolean | null | undefined>): string {
   const q = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== null && value !== undefined) q.set(key, String(value));
@@ -96,6 +96,11 @@ export const pareto = (r: RecommendRequest) =>
       plot_facing: r.plot_facing,
       current_wwr: r.current_wwr,
       cop_cool: r.cop_cool,
+      include_ac_choice: r.include_ac_choice,
+      include_pv: r.include_pv,
+      tariff_pkr_per_kwh: r.tariff_pkr_per_kwh,
+      buyback_pkr_per_kwh: r.buyback_pkr_per_kwh,
+      bill_yearly_kwh: r.bill_yearly_kwh,
     })}`,
   );
 

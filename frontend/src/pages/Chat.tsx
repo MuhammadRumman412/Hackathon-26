@@ -5,13 +5,17 @@ import { chat } from "../api/client";
 import type { ChatPlan, ChatResponse, ChatTurn, DesignChange, NeedField } from "../api/types";
 import { GeminiSpark } from "../components/Gemini";
 import { Label } from "../components/Label";
-import { designChanges, designSummary, optionsFromKey } from "../lib/design";
+import { changesText, designSummary, lowerFirst } from "../lib/design";
 import { loadChat, saveChat } from "../lib/firebase";
 import { formatPct, formatPkr } from "../lib/format";
 import { chatPlanFromQuery, requestToQuery } from "../lib/plan";
+import { geminiUnavailable, saveAnswer, savedAnswer } from "../lib/savedAnswers";
 import { BEHAVIOURS, cityName, FACINGS, STATIONS, WINDOW_SIZES } from "../lib/vocab";
 
 type Message = { role: "user"; text: string } | { role: "assistant"; response: ChatResponse };
+
+// A reply reused from an earlier identical question carries this prefix on `model`.
+const SAVED = "saved: ";
 
 // Quick replies for the details the assistant still needs. Budget is free text.
 const QUICK_REPLIES: Record<NeedField, string[]> = {
@@ -76,8 +80,18 @@ export function Chat() {
   }, [resumeId]);
 
   const send = useMutation({
-    mutationFn: ({ message, history }: { message: string; history: ChatTurn[]; before: Message[] }) =>
-      chat({ session_id: sessionId, message, locale, history, plan }),
+    mutationFn: async ({ message, history }: { message: string; history: ChatTurn[]; before: Message[] }) => {
+      const asked = { locale, message, history, plan };
+      try {
+        const response = await chat({ session_id: sessionId, ...asked });
+        saveAnswer("chat", asked, response);
+        return response;
+      } catch (err) {
+        const saved = geminiUnavailable(err) ? savedAnswer<ChatResponse>("chat", asked) : null;
+        if (!saved) throw err;
+        return { ...saved, model: SAVED + saved.model };
+      }
+    },
     onSuccess: (response, { message, before }) => {
       const next: Message[] = [...before, { role: "user", text: message }, { role: "assistant", response }];
       setSessionId(response.session_id);
@@ -156,7 +170,7 @@ export function Chat() {
       {startPlan && (
         <p className="mt-4 rounded-md border border-line bg-paper px-4 py-3 text-sm">
           Your plan: {cityName(startPlan.inputs.station)}, budget {formatPkr(startPlan.inputs.budget_pkr)}. Design:{" "}
-          {designSummary(optionsFromKey(startPlan.design_key)).toLowerCase()}.
+          {lowerFirst(designSummary(startPlan.design_key))}.
         </p>
       )}
 
@@ -246,6 +260,11 @@ function AssistantMessage({ response }: { response: ChatResponse }) {
   return (
     <div className="rounded-lg border border-line bg-paper px-4 py-3">
       <p className="whitespace-pre-line">{response.reply}</p>
+      {response.model.startsWith(SAVED) && (
+        <p className="mt-2 text-sm text-ink-soft">
+          Gemini isn't answering right now, so this is the answer it gave earlier to the same question.
+        </p>
+      )}
       {response.tool_calls.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Calculations used">
           {response.tool_calls.map((t, i) => (
@@ -288,10 +307,10 @@ function AssistantMessage({ response }: { response: ChatResponse }) {
 function DesignChangeCard({ change }: { change: DesignChange }) {
   const { before, after } = change;
   const delta = change.bill_delta_pkr_ASSUMPTION;
-  const changes = designChanges(before.options, after.options);
+  const changes = changesText(before.design_key, after.design_key);
   return (
     <div className="mt-4 rounded-md bg-shade-soft p-3 text-sm">
-      <p className="font-semibold">Your change: {changes.join(", ").toLowerCase() || "no change"}</p>
+      <p className="font-semibold">Your change: {changes || "no change"}</p>
       <p className="mt-1 flex flex-wrap items-center gap-2">
         Yearly bill {formatPkr(before.annual_bill_pkr_ASSUMPTION)} → {formatPkr(after.annual_bill_pkr_ASSUMPTION)} (
         {delta >= 0 ? "+" : "−"}

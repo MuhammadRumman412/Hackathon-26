@@ -1,9 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { compareCities, pareto, previewRevision, recommend } from "../api/client";
-import type { DesignCard, RecommendRequest, RecommendResponse, RevisionResponse, WindowRatio } from "../api/types";
-import { BillReader } from "../components/BillReader";
+import type {
+  Calibration,
+  DesignCard,
+  RecommendRequest,
+  RecommendResponse,
+  RevisionResponse,
+  WindowRatio,
+} from "../api/types";
+import { BillReader, type BillNumbers } from "../components/BillReader";
 import { CityBars } from "../components/CityBars";
 import { DesignChart } from "../components/DesignChart";
 import { Disclaimer } from "../components/Disclaimer";
@@ -14,7 +21,7 @@ import { Label } from "../components/Label";
 import { RangeBar } from "../components/RangeBar";
 import { SavePlan } from "../components/SavePlan";
 import { useChatLink } from "../lib/chatLink";
-import { designChanges, designSummary, hasOverhang, isInsulated } from "../lib/design";
+import { changesText, designSummary, hasOverhang, isInsulated, lowerFirst } from "../lib/design";
 import { formatKwh, formatPct, formatPkr, formatRate, formatYears } from "../lib/format";
 import { chatQuery, readPlan, toRequest, writePlan } from "../lib/plan";
 import { behaviourTitle, cityName, facingName, station, WINDOW_SIZES, windowSize } from "../lib/vocab";
@@ -31,6 +38,8 @@ export function Results() {
     queryFn: () => recommend(request!),
     enabled: request !== null,
     retry: 1,
+    // Keep the page (and the bill reader's numbers) on screen while a changed price or bill reruns the plan.
+    placeholderData: keepPreviousData,
   });
 
   if (!request) {
@@ -53,6 +62,9 @@ export function Results() {
         <Chip>{request.plot_facing ? `Faces ${facingName(request.plot_facing).toLowerCase()}` : "Direction: best for you"}</Chip>
         <Chip>AC {behaviourTitle(request.behaviour).toLowerCase()}</Chip>
         <Chip>Budget {formatPkr(request.budget_pkr)}</Chip>
+        {request.include_ac_choice && <Chip>Considering inverter ACs</Chip>}
+        {request.include_pv && <Chip>Considering rooftop solar</Chip>}
+        {request.bill_yearly_kwh && <Chip>Your bill: {Math.round(request.bill_yearly_kwh).toLocaleString("en-US")} units a year</Chip>}
         <Link to={`/plan?${writePlan(plan)}&step=4`} className="ml-1 font-semibold text-shade underline underline-offset-2">
           Change answers
         </Link>
@@ -70,6 +82,12 @@ export function Results() {
           See the rooms inside
         </button>
       </div>
+      {request.behaviour === "B2" && (
+        <p className="mt-3 text-sm text-ink-soft">
+          Bedroom-only use is modelled as two cooled bedrooms with the rest of the house left alone, so these numbers
+          are less certain than for whole-house use.
+        </p>
+      )}
 
       {result.isPending && (
         <div className="mt-8 space-y-4" aria-busy="true" aria-label="Working out your plan">
@@ -96,7 +114,11 @@ export function Results() {
         </div>
       )}
 
-      {result.data && <ResultBody data={result.data} request={request} />}
+      {result.data && (
+        <div aria-busy={result.isPlaceholderData} className={result.isPlaceholderData ? "opacity-60 transition-opacity" : ""}>
+          <ResultBody data={result.data} request={request} />
+        </div>
+      )}
     </Page>
   );
 }
@@ -151,10 +173,13 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
     }
     setParams(next, { replace: true });
   };
-  // A rate read off the family's bill replaces the assumed one; it lives in the URL like the rest of the plan.
-  const setTariff = (rate: number) => {
+  // The family's bill replaces the assumed price and matches the typical house to their yearly units;
+  // both live in the URL like the rest of the plan.
+  const useBill = ({ rate, yearlyUnits }: BillNumbers) => {
     const next = new URLSearchParams(params);
     next.set("tariff", String(rate));
+    if (yearlyUnits !== null) next.set("units", String(yearlyUnits));
+    else next.delete("units");
     setParams(next, { replace: true });
   };
 
@@ -171,6 +196,10 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
         plot_facing: request.plot_facing,
         tariff_pkr_per_kwh: request.tariff_pkr_per_kwh,
         cop_cool: request.cop_cool,
+        include_ac_choice: request.include_ac_choice,
+        include_pv: request.include_pv,
+        // The same family moving city: each city's typical house uses the family's yearly units.
+        bill_yearly_kwh: request.bill_yearly_kwh,
       }),
     enabled: isNew,
     retry: 1,
@@ -190,16 +219,30 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
             saving_pct: shown.saving_pct_SIMULATED,
           }}
         />
-        <BillHero card={shown} tariff={tariff} revision={editing ? revision.data : undefined} onReset={() => setEdit(null)} />
+        <BillHero
+          card={shown}
+          tariff={tariff}
+          calibration={data.calibration}
+          bedroomsOnly={request.behaviour === "B2"}
+          revision={editing ? revision.data : undefined}
+          onReset={() => setEdit(null)}
+        />
       </div>
 
       <section aria-label="Your electricity price" className="-mt-8 space-y-3">
         <p className="text-sm text-ink-soft">
           {request.tariff_pkr_per_kwh
-            ? `These bills use your price: ${formatRate(tariff)} per unit.`
-            : `These bills use an assumed ${formatRate(tariff)} per unit.`}
+            ? `These bills use your price: ${formatRate(tariff)} per unit`
+            : `These bills use an assumed ${formatRate(tariff)} per unit`}
+          {data.calibration
+            ? ` and your last 12 months of units (${Math.round(data.calibration.bill_yearly_kwh).toLocaleString("en-US")}).`
+            : "."}
         </p>
-        <BillReader usedRate={request.tariff_pkr_per_kwh ?? null} onUse={setTariff} />
+        <BillReader
+          usedRate={request.tariff_pkr_per_kwh ?? null}
+          usedUnits={request.bill_yearly_kwh ?? null}
+          onUse={useBill}
+        />
       </section>
 
       <section id="house" aria-labelledby="build-title" className="grid scroll-mt-20 gap-8 lg:grid-cols-[1.15fr_1fr]">
@@ -231,17 +274,18 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
           <House3D
             options={shown.options}
             lat={station(request.station).lat}
+            solarKwp={shown.pv?.kwp ?? 0}
             view={view}
             className="w-full"
             canvasClassName="aspect-[16/10]"
-            description={`3D model of the recommended house: ${designSummary(shown.options)}.`}
+            description={`3D model of the recommended house: ${lowerFirst(designSummary(shown.design_key))}.`}
           />
         </div>
         <div>
           <h2 id="build-title" className="text-3xl font-bold">
             What to build
           </h2>
-          <BuildList card={shown} />
+          <BuildList card={shown} currentCop={data.inputs.cop_cool} solarConsidered={!!request.include_pv} />
           {shown.option_names.length === 0 && (
             <p className="mt-4 text-ink-soft">
               Nothing to buy: within this budget the house as planned is already the best choice.
@@ -281,11 +325,7 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
           <h2 id="next-title" className="text-2xl font-bold">
             What your next Rs 1 lakh buys
           </h2>
-          <p className="mt-2 text-lg">
-            Adding <span className="font-semibold">{data.next_100k.adds.join(" and ").toLowerCase()}</span> for{" "}
-            {formatPkr(data.next_100k.extra_cost_pkr_ASSUMPTION)} more <Label kind="ASSUMPTION" /> cuts another{" "}
-            {formatPct(data.next_100k.extra_saving_pct_SIMULATED)} of the typical house's electricity <Label kind="SIMULATED" />
-          </p>
+          <NextLakh next={data.next_100k} />
         </section>
       )}
 
@@ -323,7 +363,12 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
           <h2 id="cities-title" className="text-3xl font-bold">
             The same budget in other cities
           </h2>
-          <p className="mt-2 text-ink-soft">Same house, same AC use, each city's own weather.</p>
+          <p className="mt-2 text-ink-soft">
+            Same house, same AC use, each city's own weather
+            {request.bill_yearly_kwh
+              ? `, each typical house matched to your ${Math.round(request.bill_yearly_kwh).toLocaleString("en-US")} units a year.`
+              : "."}
+          </p>
           <div className="mt-6">
             {cities.data ? (
               <CityBars plans={cities.data.plans} current={request.station} />
@@ -344,7 +389,7 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
           <ul className="mt-6 grid gap-4 md:grid-cols-3">
             {data.alternatives.map((alt) => (
               <li key={alt.design_key} className="rounded-lg border border-line bg-paper p-5">
-                <p className="font-semibold">{designSummary(alt.options)}</p>
+                <p className="font-semibold">{designSummary(alt.design_key)}</p>
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <dt className="flex items-center gap-1.5 text-ink-soft">
@@ -378,17 +423,53 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
   );
 }
 
-function BillHero(props: { card: DesignCard; tariff: number; revision?: RevisionResponse; onReset: () => void }) {
-  const { card, tariff, revision } = props;
+function NextLakh({ next }: { next: NonNullable<RecommendResponse["next_100k"]> }) {
+  const monthly = next.extra_saving_pkr_per_year_ASSUMPTION / 12;
+  return (
+    <p className="mt-2 text-lg">
+      Adding <span className="font-semibold">{next.adds.map(lowerFirst).join(" and ")}</span> for{" "}
+      {formatPkr(next.extra_cost_pkr_ASSUMPTION)} more <Label kind="ASSUMPTION" />{" "}
+      {Math.round(monthly) > 0 ? (
+        <>
+          cuts the bill by another {formatPkr(monthly)} a month ({formatPkr(next.extra_saving_pkr_per_year_ASSUMPTION)} a
+          year) <Label kind="ASSUMPTION" />
+        </>
+      ) : (
+        "barely changes the bill"
+      )}
+      {next.extra_saving_pct_SIMULATED > 0 && (
+        <>
+          {" "}
+          and another {formatPct(next.extra_saving_pct_SIMULATED)} of the typical house's electricity{" "}
+          <Label kind="SIMULATED" />
+        </>
+      )}
+    </p>
+  );
+}
+
+function BillHero(props: {
+  card: DesignCard;
+  tariff: number;
+  calibration: Calibration | null;
+  bedroomsOnly: boolean;
+  revision?: RevisionResponse;
+  onReset: () => void;
+}) {
+  const { card, tariff, calibration, revision } = props;
+  // With a matched bill the typical house uses the family's own yearly units, so this is their real average bill.
   const typical = (card.reference.annual_kwh_SIMULATED * tariff) / 12;
   const planned = card.annual_bill_pkr_ASSUMPTION / 12;
   const saved = typical - planned;
+  const isNew = card.mode === "new_build";
+  const typicalLabel = calibration ? (isNew ? "Typical house, matched to your bill" : "Your house now") : "Typical house";
+  const solar = card.pv !== null;
   return (
     <section aria-labelledby="hero-title" className="overflow-hidden rounded-2xl border border-shade/25 bg-shade-soft text-ink">
       {revision && (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-sun px-6 py-3 text-plaster">
           <p className="font-semibold">
-            Your edited design: {designChanges(revision.accepted.options, revision.proposed.options).join(", ").toLowerCase() || "no change"}.{" "}
+            Your edited design: {changesText(revision.accepted.design_key, revision.proposed.design_key) || "no change"}.{" "}
             {revision.bill_delta_pkr_ASSUMPTION > 0
               ? `${formatPkr(revision.bill_delta_pkr_ASSUMPTION / 12)} a month more than the best plan.`
               : "Same bill as the best plan."}
@@ -405,7 +486,7 @@ function BillHero(props: { card: DesignCard; tariff: number; revision?: Revision
           </h1>
           <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-4">
             <div>
-              <p className="text-sm text-ink-soft">Typical house</p>
+              <p className="text-sm text-ink-soft">{typicalLabel}</p>
               <p className="figure mt-1 text-3xl text-ink-soft line-through decoration-2">{formatPkr(typical)}</p>
             </div>
             <div>
@@ -414,10 +495,27 @@ function BillHero(props: { card: DesignCard; tariff: number; revision?: Revision
             </div>
           </div>
           <p className="mt-2 text-ink/85">a month, on average across the year</p>
+          <p className="mt-2 text-sm text-ink-soft">
+            {calibration
+              ? `Matched to your bill: ${Math.round(calibration.bill_yearly_kwh).toLocaleString("en-US")} units a year.`
+              : `The typical house is ${props.bedroomsOnly ? "a house with only its bedrooms cooled at night" : "a whole house used the way you picked"}. Add your bill below to match it to what your family really uses.`}
+          </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
             <p className="text-lg">
-              Saves <span className="font-bold">{formatPkr(saved)}</span> a month and{" "}
-              <span className="font-bold">{formatPct(card.saving_pct_SIMULATED)}</span> of the electricity
+              {Math.round(saved) > 0 ? (
+                <>
+                  Saves <span className="font-bold">{formatPkr(saved)}</span> a month
+                </>
+              ) : (
+                "About the same bill"
+              )}
+              {card.saving_pct_SIMULATED > 0 && (
+                <>
+                  {" "}
+                  and <span className="font-bold">{formatPct(card.saving_pct_SIMULATED)}</span> of the electricity
+                  {solar ? " bought from the grid" : ""}
+                </>
+              )}
             </p>
             <span className="flex gap-1.5">
               <Label kind="SIMULATED" />
@@ -445,7 +543,11 @@ function BillHero(props: { card: DesignCard; tariff: number; revision?: Revision
           {card.npv_10y_pkr_ASSUMPTION !== null && (
             <HeroStat label="Worth over 10 years" value={formatPkr(card.npv_10y_pkr_ASSUMPTION)} />
           )}
-          <HeroStat label="Electricity a year" value={formatKwh(card.annual_kwh_SIMULATED)} simulated />
+          <HeroStat
+            label={solar ? "Bought from the grid a year" : "Electricity a year"}
+            value={formatKwh(card.annual_kwh_SIMULATED)}
+            simulated
+          />
         </dl>
       </div>
     </section>
@@ -463,12 +565,23 @@ function HeroStat({ label, value, simulated }: { label: string; value: string; s
   );
 }
 
-function BuildList({ card }: { card: DesignCard }) {
+interface BuildRow {
+  title: string;
+  detail: string;
+  cost: number | null;
+  kept?: boolean;
+  /** Greyed out: an upgrade left out. */
+  skipped?: boolean;
+  labels?: ("SIMULATED" | "ASSUMPTION")[];
+}
+
+function BuildList({ card, currentCop, solarConsidered }: { card: DesignCard; currentCop: number; solarConsidered: boolean }) {
   const o = card.options;
   const cost = (item: string) => card.spend_breakdown?.find((s) => s.item === item)?.cost_pkr_ASSUMPTION ?? null;
   const isNew = card.mode === "new_build";
   const size = windowSize(o.wwr);
-  const rows: { title: string; detail: string; cost: number | null; kept?: boolean }[] = [
+  const units = (n: number) => `${n} ${n === 1 ? "unit" : "units"}`;
+  const rows: BuildRow[] = [
     {
       title: isNew ? `Face the front ${facingName(o.orientation).toLowerCase()}` : `Front faces ${facingName(o.orientation).toLowerCase()}`,
       detail: isNew ? "Set when you place the house on the plot." : "Kept as it is.",
@@ -485,21 +598,62 @@ function BuildList({ card }: { card: DesignCard }) {
       title: isInsulated(o) ? "50 mm insulation on the roof and walls" : "No insulation",
       detail: isInsulated(o) ? "Keeps the day's heat out of the rooms." : "Not worth it within this budget.",
       cost: cost("50 mm insulation"),
+      skipped: !isInsulated(o),
     },
     {
       title: hasOverhang(o) ? "0.75 m shading over every window" : "No window shading",
       detail: hasOverhang(o) ? "A concrete or metal ledge that blocks the high summer sun." : "Not worth it within this budget.",
       cost: cost("Overhang"),
+      skipped: !hasOverhang(o),
     },
   ];
+  if (card.ac) {
+    const upgrade = card.ac.choice === "inverter_upgrade";
+    rows.push({
+      title: upgrade
+        ? isNew
+          ? "Buy inverter ACs, not fixed-speed"
+          : `Replace ${card.ac.units} ACs with inverter ACs`
+        : isNew
+          ? "Regular fixed-speed ACs"
+          : "Keep the ACs you have",
+      detail: upgrade
+        ? `${units(card.ac.units)}, efficiency (COP) ${card.ac.cop_ASSUMPTION} instead of ${currentCop} for cooling.`
+        : "Inverter ACs aren't worth it within this budget.",
+      cost: card.ac.cost_pkr_ASSUMPTION,
+      skipped: !upgrade,
+      labels: ["ASSUMPTION"],
+    });
+  }
+  if (solarConsidered) {
+    const pv = card.pv;
+    const n = (v: number) => Math.round(v).toLocaleString("en-US");
+    rows.push(
+      pv
+        ? {
+            title: `${pv.kwp} kW of rooftop solar`,
+            detail: `Makes ${n(pv.yield_kwh_SIMULATED)} units a year; the house uses ${n(pv.self_use_kwh_SIMULATED)} itself and ${n(pv.export_kwh_SIMULATED)} go to the grid at Rs ${pv.buyback_pkr_per_kwh_ASSUMPTION} each.`,
+            cost: pv.cost_pkr_ASSUMPTION,
+            labels: ["SIMULATED", "ASSUMPTION"],
+          }
+        : { title: "No solar", detail: "Not worth it within this budget.", cost: null, skipped: true },
+    );
+  }
   return (
     <div className="mt-5">
       <ul className="divide-y divide-line border-y border-line">
         {rows.map((r) => (
           <li key={r.title} className="flex items-start justify-between gap-4 py-4">
             <div>
-              <p className={`font-semibold ${r.title.startsWith("No ") ? "text-ink-soft" : ""}`}>{r.title}</p>
-              <p className="text-sm text-ink-soft">{r.detail}</p>
+              <p className={`font-semibold ${r.skipped ? "text-ink-soft" : ""}`}>{r.title}</p>
+              <p className="text-sm text-ink-soft">
+                {r.detail}
+                {r.labels?.map((k) => (
+                  <span key={k} className="ml-1.5 inline-block align-middle">
+                    <Label kind={k} />
+                  </span>
+                ))}
+              </p>
             </div>
             <p className="tabular shrink-0 text-right font-semibold">
               {r.cost !== null ? formatPkr(r.cost) : r.kept ? "" : "Rs 0"}

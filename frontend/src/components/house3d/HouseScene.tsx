@@ -9,6 +9,7 @@ import { roomLayout } from "./layout";
 import { COLORS } from "./palette";
 import { radialTexture } from "./radial";
 import { Rooms } from "./Rooms";
+import { SolarPanels } from "./SolarPanels";
 import {
   DAY_OF_YEAR,
   SEASON_LABEL,
@@ -188,12 +189,14 @@ function ViewportTweaks() {
 export default function HouseScene({
   options,
   lat,
+  solarKwp = 0,
   autoPlay = false,
   view = "outside",
   canvasClassName = "",
 }: {
   options: HouseOptions;
   lat: number;
+  solarKwp?: number;
   autoPlay?: boolean;
   view?: HouseView;
   canvasClassName?: string;
@@ -259,6 +262,8 @@ export default function HouseScene({
             >
               {view === "rooms" && <Rooms layout={layout} sun={sun} />}
             </HouseModel>
+            {/* Off in the rooms view: the panels would hide the plan. */}
+            {solarKwp > 0 && view !== "rooms" && <SolarPanels kwp={solarKwp} frontBearing={frontBearing} />}
             <OrbitControls
               makeDefault
               target={TARGET}

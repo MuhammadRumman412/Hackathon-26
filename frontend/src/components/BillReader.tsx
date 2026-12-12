@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { readBill } from "../api/client";
+import { digest, geminiUnavailable, saveAnswer, savedAnswer } from "../lib/savedAnswers";
 import type { BillReading } from "../api/types";
 import { formatRate } from "../lib/format";
 import { GeminiSpark } from "./Gemini";
@@ -46,23 +47,78 @@ async function sampleBill(): Promise<Blob> {
   return res.blob();
 }
 
+// The sample bill's printed numbers, for when Gemini can't read it right now (free daily limit).
+const SAMPLE_READING: BillReading = {
+  is_electricity_bill: true,
+  company: "LESCO",
+  bill_month: "2026-11",
+  units_kwh: 412,
+  amount_due_pkr: 28450,
+  rate_pkr_per_kwh: 69.1,
+  rate_plausible: true,
+  history: [
+    ["2026-10", 548, 39210], ["2026-09", 702, 51980], ["2026-08", 786, 58450], ["2026-07", 812, 60330],
+    ["2026-06", 744, 55120], ["2026-05", 605, 43890], ["2026-04", 389, 26770], ["2026-03", 301, 19840],
+    ["2026-02", 286, 18610], ["2026-01", 318, 21150], ["2025-12", 335, 22480], ["2025-11", 398, 27060],
+  ].map(([month, units_kwh, bill_pkr]) => ({ month: month as string, units_kwh: units_kwh as number, bill_pkr: bill_pkr as number })),
+  yearly_units_kwh: 6224,
+  problem: null,
+  model: "printed numbers",
+};
+
+/** Where a reading came from: Gemini now, Gemini earlier in this browser, or the sample's printed numbers. */
+type Source = "gemini" | "saved" | "printed";
+
+// The API accepts up to this many units a year from a bill.
+const MAX_YEARLY_UNITS = 200_000;
+
+export interface BillNumbers {
+  /** Average Rs per unit, taxes in. */
+  rate: number;
+  /** Units used over the last 12 months; null when the family doesn't have them. */
+  yearlyUnits: number | null;
+}
+
 /**
  * Reads the units and amount off a photo of the family's electricity bill (Gemini), lets them correct
- * both, and hands back the bill's average rate per unit.
+ * both, and hands back the bill's average rate per unit and its last 12 months of units.
  */
-export function BillReader({ onUse, usedRate }: { onUse: (rate: number) => void; usedRate: number | null }) {
+export function BillReader(props: {
+  onUse: (numbers: BillNumbers) => void;
+  usedRate: number | null;
+  usedUnits: number | null;
+}) {
+  const { onUse, usedRate, usedUnits } = props;
   const [reading, setReading] = useState<BillReading | null>(null);
+  // Typing the numbers in by hand, without a photo.
+  const [manual, setManual] = useState(false);
   const [units, setUnits] = useState("");
   const [amount, setAmount] = useState("");
+  const [yearly, setYearly] = useState("");
+  const [source, setSource] = useState<Source>("gemini");
   const read = useMutation({
-    mutationFn: async (source: File | "sample") => {
-      const photo = source === "sample" ? await sampleBill() : source;
-      return readBill({ image_base64: await photoToJpegBase64(photo), mime_type: "image/jpeg" });
+    mutationFn: async (input: File | "sample"): Promise<{ reading: BillReading; source: Source }> => {
+      const photo = input === "sample" ? await sampleBill() : input;
+      const image = await photoToJpegBase64(photo);
+      const key = await digest(image);
+      try {
+        const reading = await readBill({ image_base64: image, mime_type: "image/jpeg" });
+        saveAnswer("bill", key, reading);
+        return { reading, source: "gemini" };
+      } catch (err) {
+        if (!geminiUnavailable(err)) throw err;
+        const saved = savedAnswer<BillReading>("bill", key);
+        if (saved) return { reading: saved, source: "saved" };
+        if (input === "sample") return { reading: SAMPLE_READING, source: "printed" };
+        throw err;
+      }
     },
-    onSuccess: (r) => {
+    onSuccess: ({ reading: r, source: from }) => {
       setReading(r);
+      setSource(from);
       setUnits(r.units_kwh?.toString() ?? "");
       setAmount(r.amount_due_pkr?.toString() ?? "");
+      setYearly(r.yearly_units_kwh?.toString() ?? "");
     },
   });
 
@@ -70,6 +126,10 @@ export function BillReader({ onUse, usedRate }: { onUse: (rate: number) => void;
   const a = Number(amount);
   const rate = u > 0 && a > 0 ? Math.round((a / u) * 10) / 10 : null;
   const plausible = rate !== null && rate >= PLAUSIBLE[0] && rate <= PLAUSIBLE[1];
+  const y = Number(yearly);
+  const yearlyUnits = y > 0 && y <= MAX_YEARLY_UNITS ? Math.round(y) : null;
+  const yearlyBad = yearly.trim() !== "" && yearlyUnits === null;
+  const showFields = !read.isPending && (manual || (reading !== null && reading.is_electricity_bill));
 
   return (
     <div className="rounded-lg border border-line bg-paper p-5">
@@ -116,6 +176,19 @@ export function BillReader({ onUse, usedRate }: { onUse: (rate: number) => void;
         >
           (see it)
         </a>
+        {!showFields && (
+          <>
+            {" "}
+            or{" "}
+            <button
+              type="button"
+              onClick={() => setManual(true)}
+              className="font-semibold text-shade underline underline-offset-2"
+            >
+              type the numbers in
+            </button>
+          </>
+        )}
       </p>
 
       {read.isError && (
@@ -124,22 +197,26 @@ export function BillReader({ onUse, usedRate }: { onUse: (rate: number) => void;
         </p>
       )}
 
-      {reading && !read.isPending && (
+      {(reading || manual) && !read.isPending && (
         <div className="mt-5 border-t border-line pt-5" aria-live="polite">
-          {!reading.is_electricity_bill ? (
+          {reading && !reading.is_electricity_bill ? (
             <p className="text-alert">
               This doesn't look like an electricity bill{reading.problem ? `: ${reading.problem}` : ""}. Try a photo of the
               bill's front.
             </p>
           ) : (
             <>
-              <p className="text-sm text-ink-soft">
-                Gemini read{reading.company ? ` a ${reading.company} bill` : " your bill"}
-                {monthName(reading.bill_month) ? ` for ${monthName(reading.bill_month)}` : ""}. Check both numbers against
-                the paper.
-                {reading.problem && ` Note: ${reading.problem}`}
-              </p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {reading ? (
+                <p className="text-sm text-ink-soft">
+                  {source === "printed"
+                    ? "Gemini isn't answering right now, so these are the sample bill's printed numbers."
+                    : `${source === "saved" ? "Gemini can't answer right now; this is how it read the same photo earlier: " : "Gemini read"}${reading.company ? ` a ${reading.company} bill` : " your bill"}${monthName(reading.bill_month) ? ` for ${monthName(reading.bill_month)}` : ""}. Check the numbers against the paper.`}
+                  {reading.problem && ` Note: ${reading.problem}`}
+                </p>
+              ) : (
+                <p className="text-sm text-ink-soft">Copy these from your latest bill.</p>
+              )}
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
                 <label className="block text-sm font-semibold">
                   Units used this month
                   <input
@@ -162,30 +239,53 @@ export function BillReader({ onUse, usedRate }: { onUse: (rate: number) => void;
                     className="mt-1 block w-full rounded-md border border-line bg-plaster px-3 py-2 font-normal"
                   />
                 </label>
+                <label className="block text-sm font-semibold">
+                  Units in the last 12 months
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    value={yearly}
+                    placeholder="Optional"
+                    aria-describedby="bill-yearly-help"
+                    onChange={(e) => setYearly(e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-line bg-plaster px-3 py-2 font-normal"
+                  />
+                </label>
               </div>
-              {reading.yearly_units_kwh !== null && (
-                <p className="mt-3 text-sm text-ink-soft">
-                  Your bill's last 12 months add up to {reading.yearly_units_kwh.toLocaleString("en-US")} units.
-                </p>
-              )}
+              <p id="bill-yearly-help" className="mt-2 text-xs text-ink-soft">
+                {reading?.yearly_units_kwh != null
+                  ? "Added up from the 12-month table on your bill. "
+                  : "Most bills print a table of the last 12 months: add up the units. "}
+                With it, the typical house is matched to what your family really uses.
+              </p>
               <div className="mt-4 flex flex-wrap items-center gap-4">
                 <button
                   type="button"
-                  disabled={!plausible}
-                  onClick={() => rate !== null && onUse(rate)}
+                  disabled={!plausible || yearlyBad}
+                  onClick={() => rate !== null && onUse({ rate, yearlyUnits })}
                   className="rounded-md bg-shade px-4 py-2 font-semibold text-paper hover:bg-shade/85 disabled:bg-line disabled:text-ink-soft"
                 >
-                  {rate !== null ? `Use ${formatRate(rate)} per unit` : "Enter both numbers"}
+                  {rate !== null ? "Use my bill" : "Enter the units and the amount"}
                 </button>
+                {rate !== null && plausible && <p className="text-sm">{formatRate(rate)} per unit</p>}
                 {rate !== null && !plausible && (
                   <p className="text-sm text-alert">
                     {formatRate(rate)} a unit is unlikely for a Pakistani bill. Check the units and the amount.
                   </p>
                 )}
-                {usedRate !== null && usedRate === rate && <p className="text-sm font-semibold text-shade">In use ✓</p>}
+                {yearlyBad && (
+                  <p className="text-sm text-alert">
+                    Enter the 12 months of units as one number up to {MAX_YEARLY_UNITS.toLocaleString("en-US")}, or leave
+                    it empty.
+                  </p>
+                )}
+                {usedRate !== null && usedRate === rate && usedUnits === yearlyUnits && (
+                  <p className="text-sm font-semibold text-shade">In use ✓</p>
+                )}
               </div>
               <p className="mt-2 text-xs text-ink-soft">
-                The amount ÷ the units, so taxes and fixed charges are spread over each unit.
+                The price per unit is the amount ÷ the units, so taxes and fixed charges are spread over each unit.
               </p>
             </>
           )}

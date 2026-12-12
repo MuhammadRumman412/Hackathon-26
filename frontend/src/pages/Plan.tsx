@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Suspense, lazy, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getMeta } from "../api/client";
-import type { Facing } from "../api/types";
+import type { Facing, Meta } from "../api/types";
 import { BillReader } from "../components/BillReader";
 import { Label } from "../components/Label";
 import type { PlotMapProps } from "../components/PlotMap";
@@ -50,7 +50,7 @@ export function Plan() {
   };
   const set = (patch: Partial<PlanState>) => go({ ...plan, ...patch });
   const canContinue = step === LAST || (missing !== null ? missing > step : true);
-  // B2 needs a bedroom-by-bedroom model the API doesn't have yet; /meta lists what it supports.
+  // /meta lists the AC patterns the API supports; any it leaves out stay disabled.
   const supported = meta.data ? new Set(meta.data.behaviours.map((b) => b.key)) : null;
 
   return (
@@ -208,7 +208,7 @@ export function Plan() {
             </Choice>
           )}
 
-          {step === 4 && <BudgetStep plan={plan} set={set} defaults={meta.data?.defaults} metaFailed={meta.isError} />}
+          {step === 4 && <BudgetStep plan={plan} set={set} meta={meta.data} metaFailed={meta.isError} />}
 
           <div className="mt-10 flex items-center justify-between gap-4 border-t border-line pt-6">
             {step > 0 ? (
@@ -246,6 +246,7 @@ function Summary({ plan, onEdit, reachable }: { plan: PlanState; onEdit: (step: 
     ["AC use", plan.behaviour && behaviourTitle(plan.behaviour)],
     ["Budget", formatPkr(plan.budget)],
   ];
+  const extras = plan.inverter ? (plan.solar ? "Inverter ACs, solar" : "Inverter ACs") : plan.solar ? "Solar" : "None";
   return (
     <aside aria-label="Your answers" className="self-start rounded-lg border border-line bg-paper p-5 lg:sticky lg:top-6">
       <h2 className="font-bold">Your answers</h2>
@@ -264,6 +265,24 @@ function Summary({ plan, onEdit, reachable }: { plan: PlanState; onEdit: (step: 
             </dd>
           </div>
         ))}
+        <div className="flex items-baseline justify-between gap-3 py-2.5">
+          <dt className="text-ink-soft">Extras</dt>
+          <dd className="text-right">
+            {reachable >= LAST ? (
+              <button type="button" onClick={() => onEdit(LAST)} className="font-semibold hover:text-shade hover:underline">
+                {extras}
+              </button>
+            ) : (
+              <span>{extras}</span>
+            )}
+          </dd>
+        </div>
+        {plan.billKwh !== null && (
+          <div className="flex items-baseline justify-between gap-3 py-2.5">
+            <dt className="text-ink-soft">Your bill</dt>
+            <dd className="text-right">{plan.billKwh.toLocaleString("en-US")} units a year</dd>
+          </div>
+        )}
       </dl>
       <p className="mt-3 text-xs leading-relaxed text-ink-soft">
         Worked out for a 120 m² (about 1,290 sq ft) single-storey house with a flat roof.
@@ -401,17 +420,26 @@ function WindowIcon({ wwr }: { wwr: number }) {
 function BudgetStep(props: {
   plan: PlanState;
   set: (patch: Partial<PlanState>) => void;
-  defaults: { tariff_pkr_per_kwh_ASSUMPTION: number; cop_cool_ASSUMPTION: number } | undefined;
+  meta: Meta | undefined;
   metaFailed: boolean;
 }) {
-  const { plan, set, defaults } = props;
+  const { plan, set, meta } = props;
+  const defaults = meta?.defaults;
+  const ac = meta?.ac_upgrade;
+  const acUnits = ac && plan.behaviour ? ac.units_by_behaviour[plan.behaviour] : null;
+  const acPrice = ac && plan.mode ? ac.unit_price_pkr_ASSUMPTION[plan.mode] : null;
+  const solar = meta?.solar;
+  const buyback = defaults?.buyback_pkr_per_kwh_ASSUMPTION;
   return (
     <div className="space-y-10">
       <div>
         <label htmlFor="budget" className="text-3xl font-bold">
           How much can you spend on upgrades?
         </label>
-        <p className="mt-2 text-ink-soft">Only the upgrades: insulation, extra glazing and shading. Not the house itself.</p>
+        <p className="mt-2 text-ink-soft">
+          Only the upgrades: insulation, extra glazing, shading, and the ACs and solar below if you tick them. Not the
+          house itself. Climate Plot may spend less if more wouldn't pay for itself within 10 years.
+        </p>
         <p className="figure mt-8 text-6xl text-shade">{formatPkr(plan.budget)}</p>
         <input
           id="budget"
@@ -443,7 +471,33 @@ function BudgetStep(props: {
         </div>
       </div>
 
-      <details className="rounded-lg border border-line bg-paper p-5" open={plan.tariff !== null}>
+      <fieldset className="space-y-3">
+        <legend className="text-xl font-bold">What else can the money go on?</legend>
+        <Toggle
+          checked={plan.inverter}
+          onChange={(inverter) => set({ inverter })}
+          title="Also consider inverter ACs"
+          hint={
+            acUnits !== null && acPrice !== null
+              ? plan.mode === "retrofit"
+                ? `Replaces your ${acUnits} ACs with inverter ACs at about ${formatPkr(acPrice)} each, fitted.`
+                : `${acUnits} inverter ACs instead of fixed-speed ones, about ${formatPkr(acPrice)} extra each.`
+              : "Swaps the ACs for inverter ACs, which use less electricity for the same cooling."
+          }
+        />
+        <Toggle
+          checked={plan.solar}
+          onChange={(solar) => set({ solar })}
+          title="Also consider rooftop solar"
+          hint={
+            solar
+              ? `${solar.sizes_kwp.slice(0, -1).join(", ")} or ${solar.sizes_kwp.at(-1)} kW on the roof at about ${formatPkr(solar.price_pkr_per_kwp_ASSUMPTION)} per kW installed, no battery.${buyback ? ` Units sent to the grid earn Rs ${buyback} each.` : ""}`
+              : "Panels on the flat roof, no battery."
+          }
+        />
+      </fieldset>
+
+      <details className="rounded-lg border border-line bg-paper p-5" open={plan.tariff !== null || plan.billKwh !== null}>
         <summary className="cursor-pointer font-semibold">Your electricity price and AC</summary>
         <p className="mt-3 text-sm text-ink-soft">
           Leave a box empty to use Climate Plot's assumed value
@@ -451,7 +505,11 @@ function BudgetStep(props: {
           price off a photo of your bill.
         </p>
         <div className="mt-4">
-          <BillReader usedRate={plan.tariff} onUse={(rate) => set({ tariff: rate })} />
+          <BillReader
+            usedRate={plan.tariff}
+            usedUnits={plan.billKwh}
+            onUse={({ rate, yearlyUnits }) => set({ tariff: rate, billKwh: yearlyUnits })}
+          />
         </div>
         <div className="mt-4 grid gap-5 sm:grid-cols-2">
           <NumberField
@@ -473,6 +531,25 @@ function BudgetStep(props: {
         </div>
       </details>
     </div>
+  );
+}
+
+function Toggle(props: { checked: boolean; onChange: (v: boolean) => void; title: string; hint: string }) {
+  return (
+    <label className="flex cursor-pointer gap-3 rounded-lg border border-line bg-paper p-4 hover:border-shade has-[:checked]:border-shade has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-shade">
+      <input
+        type="checkbox"
+        checked={props.checked}
+        onChange={(e) => props.onChange(e.target.checked)}
+        className="mt-1 size-4 accent-shade"
+      />
+      <span className="block">
+        <span className="flex flex-wrap items-center gap-2 font-semibold">
+          {props.title} <Label kind="ASSUMPTION" />
+        </span>
+        <span className="block text-sm text-ink-soft">{props.hint}</span>
+      </span>
+    </label>
   );
 }
 

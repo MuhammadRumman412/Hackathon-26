@@ -20,6 +20,8 @@ export interface House3DProps {
   options: HouseOptions;
   /** City latitude in degrees, e.g. Lahore 31.522. */
   lat: number;
+  /** kW of rooftop solar to draw on the roof; 0 or left out for none. Hidden in the rooms view. */
+  solarKwp?: number;
   /** Animate the time of day. Ignored under prefers-reduced-motion. */
   autoPlay?: boolean;
   /** "rooms" takes the roof off and shows the room plan laid out from the sun's path. */
@@ -54,6 +56,7 @@ class WebGLBoundary extends Component<{ children: ReactNode }, { failed: boolean
 export function House3D({
   options,
   lat,
+  solarKwp = 0,
   autoPlay = false,
   view = "outside",
   className = "",
@@ -70,7 +73,7 @@ export function House3D({
             </div>
           }
         >
-          <HouseScene options={options} lat={lat} autoPlay={autoPlay} view={view} canvasClassName={canvasClassName} />
+          <HouseScene options={options} lat={lat} solarKwp={solarKwp} autoPlay={autoPlay} view={view} canvasClassName={canvasClassName} />
         </Suspense>
       </WebGLBoundary>
       <figcaption className="sr-only">{description}</figcaption>

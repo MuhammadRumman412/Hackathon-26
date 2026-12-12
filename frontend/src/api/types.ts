@@ -23,6 +23,20 @@ export interface Meta {
   floor_area_m2?: number;
   rates_pkr_per_m2_ASSUMPTION?: Record<string, number>;
   weather?: { source: string; period: string };
+  /** Inverter AC upgrade the optimiser can add when `include_ac_choice` is sent. */
+  ac_upgrade?: {
+    inverter_cop_ASSUMPTION: number;
+    units_by_behaviour: Record<BehaviourKey, number>;
+    unit_price_pkr_ASSUMPTION: Record<Mode, number>;
+  };
+  /** Rooftop solar sizes the optimiser can add when `include_pv` is sent. */
+  solar?: {
+    sizes_kwp: number[];
+    price_pkr_per_kwp_ASSUMPTION: number;
+    yield_kwh_per_year_SIMULATED: Record<StationKey, Record<string, number>>;
+    weather: { source: string; period: string };
+  };
+  weather_by_behaviour?: Record<BehaviourKey, { source: string; period: string }>;
   disclaimer: string;
 }
 
@@ -35,6 +49,8 @@ export interface RecommendRequest {
   current_wwr?: number | null;
   include_ac_choice?: boolean;
   include_pv?: boolean;
+  /** Units used over the last 12 months, from the family's bill; matches the typical house to it. */
+  bill_yearly_kwh?: number | null;
   tariff_pkr_per_kwh?: number | null;
   buyback_pkr_per_kwh?: number | null;
   cop_cool?: number | null;
@@ -45,10 +61,13 @@ export interface RecommendRequest {
 }
 
 /** The request as the server echoes it back, with its defaults filled in. */
-export type ResolvedInputs = Required<Omit<RecommendRequest, "plot_facing" | "current_wwr" | "buyback_pkr_per_kwh">> & {
+export type ResolvedInputs = Required<
+  Omit<RecommendRequest, "plot_facing" | "current_wwr" | "buyback_pkr_per_kwh" | "bill_yearly_kwh">
+> & {
   plot_facing: Facing | null;
   current_wwr: number | null;
   buyback_pkr_per_kwh: number | null;
+  bill_yearly_kwh: number | null;
   tariff_pkr_per_kwh: number;
   cop_cool: number;
 };
@@ -83,6 +102,8 @@ export interface DesignCard {
   spend_breakdown: { item: string; cost_pkr_ASSUMPTION: number }[] | null;
   payback_years_ASSUMPTION: number | null;
   npv_10y_pkr_ASSUMPTION: number | null;
+  /** Upgrade cost plus 10 years of bills: what the optimiser minimises within the budget. */
+  ten_year_cost_pkr_ASSUMPTION: number;
   peak_cooling_kw_SIMULATED: number | null;
   suggested_ac_tons_SIMULATED: number | null;
   heat_resilience: {
@@ -91,12 +112,21 @@ export interface DesignCard {
     reference_hours_above_35c_SIMULATED: number;
     note: string;
   } | null;
-  ac: { choice: "keep_existing" | "inverter_upgrade"; cop_ASSUMPTION: number; cost_pkr_ASSUMPTION: number } | null;
+  /** Set whenever the request had `include_ac_choice`. */
+  ac: {
+    choice: "keep_existing" | "inverter_upgrade";
+    cop_ASSUMPTION: number;
+    cost_pkr_ASSUMPTION: number;
+    units: number;
+  } | null;
+  /** Set only when the design has rooftop solar. */
   pv: {
     kwp: number;
     cost_pkr_ASSUMPTION: number;
+    yield_kwh_SIMULATED: number;
     self_use_kwh_SIMULATED: number;
     export_kwh_SIMULATED: number;
+    buyback_pkr_per_kwh_ASSUMPTION: number;
     note: string;
   } | null;
   reference: Reference;
@@ -114,8 +144,24 @@ export interface RecommendResponse {
   alternatives: DesignCard[];
   reference: Reference;
   conventional_rules_result: DesignCard | null;
-  next_100k: { adds: string[]; extra_saving_pct_SIMULATED: number; extra_cost_pkr_ASSUMPTION: number } | null;
+  next_100k: {
+    adds: string[];
+    extra_saving_pct_SIMULATED: number;
+    extra_cost_pkr_ASSUMPTION: number;
+    extra_saving_pkr_per_year_ASSUMPTION: number;
+  } | null;
+  /** How the typical house was matched to the family's bill; null without `bill_yearly_kwh`. */
+  calibration: Calibration | null;
   disclaimer: string;
+}
+
+export interface Calibration {
+  bill_yearly_kwh: number;
+  model_yearly_kwh_SIMULATED: number;
+  ac_factor: number;
+  other_factor: number;
+  method: "ac_use" | "whole_house";
+  note: string;
 }
 
 export interface CompareCitiesResponse {
@@ -142,11 +188,13 @@ export interface ParetoPoint {
   design_key: string;
   incremental_cost_pkr_ASSUMPTION: number;
   annual_kwh_SIMULATED: number;
+  /** Grid units × price − exported units × buyback. */
+  annual_bill_pkr_ASSUMPTION?: number;
 }
 
 export interface ParetoResponse {
   api_version: string;
-  /** The cheapest design for each step down in energy use. */
+  /** The lowest bill for each amount spent. */
   points: ParetoPoint[];
   /** Every design in the catalogue for these inputs. */
   designs?: ParetoPoint[];

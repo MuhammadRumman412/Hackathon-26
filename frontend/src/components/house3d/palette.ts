@@ -11,4 +11,6 @@ export const COLORS = {
   compass: "#8796a0",
   floor: "#6e776d",
   path: "#4a5650",
+  panel: "#1d3557", // solar panel glass
+  panelFrame: "#8796a0",
 } as const;
