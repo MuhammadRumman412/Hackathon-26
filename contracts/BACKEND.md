@@ -42,12 +42,12 @@ python -m src.generate --earth-engine-project "$PROJECT_ID" --year 2023
 
 For an ERA5-Land catalogue, the attribution is “Contains modified Copernicus Climate Change Service Information [weather year].” Neither the European Commission nor ECMWF is responsible for uses of these data.
 
-Firebase Hosting serves the website and forwards `/api/**` to Cloud Run in Mumbai. Cloud Run runs the FastAPI service with the precomputed catalogue and Google OR-Tools. The request path requires no Earth Engine credentials. Deploy to a billing-enabled Firebase/Google Cloud project when authorized. The Cloud Build and Artifact Registry steps used by source deployment can incur charges. [Cloud Run source deployment](https://cloud.google.com/run/docs/deploying-source-code) · [Firebase Hosting integration](https://firebase.google.com/docs/hosting/cloud-run)
+Firebase Hosting serves the website at https://climate-plot.web.app and forwards `/api/**` to Cloud Run (`climateplot-api`, Mumbai). Cloud Run runs the FastAPI service with the precomputed catalogue and Google OR-Tools; the Gemini key comes from Secret Manager (`gemini-api-key`). The request path requires no Earth Engine credentials. Both live in the event project `gdp-event-vsuzvw` (`.firebaserc`, Hosting site `climate-plot`); saved plans stay in the Firestore project above. The same app is also on Vercel (https://climate-plot.vercel.app). The Cloud Build and Artifact Registry steps used by source deployment can incur charges. [Cloud Run source deployment](https://cloud.google.com/run/docs/deploying-source-code) · [Firebase Hosting integration](https://firebase.google.com/docs/hosting/cloud-run)
 
 ```sh
-gcloud run deploy climateplot-api --source . --project "$PROJECT_ID" --region asia-south1 --allow-unauthenticated --min-instances 0 --max-instances 2
-(cd frontend && npm ci && VITE_BASE=/ VITE_API_BASE=/api npm run build)
-firebase deploy --only hosting --project "$PROJECT_ID"
+gcloud run deploy climateplot-api --source . --project gdp-event-vsuzvw --region asia-south1 --allow-unauthenticated --min-instances 0 --max-instances 2 --memory 1Gi --set-secrets GEMINI_API_KEY=gemini-api-key:latest
+(cd frontend && npm ci && VITE_GOOGLE_MAPS_API_KEY=<browser Maps key> npm run build)
+firebase deploy --only hosting
 ```
 
 ## Bedroom (B2) and rooftop-solar tables

@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "climate-plot",
     "public": "frontend/dist",
     "rewrites": [
       {"source": "/api/**", "run": {"serviceId": "climateplot-api", "region": "asia-south1"}},
