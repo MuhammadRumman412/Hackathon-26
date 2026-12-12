@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Climate Plot — Callout Card</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-lowest": "#0d0e10",
+            "on-primary": "#08344c",
+            "error-container": "#93000a",
+            "plaster": "#172129",
+            "primary": "#aacfed",
+            "inverse-surface": "#e2e2e4",
+            "paper": "#1e2a33",
+            "secondary-container": "#7e5b01",
+            "surface": "#121415",
+            "error": "#ffb4ab",
+            "surface-container-highest": "#333537",
+            "secondary": "#efbf64",
+            "on-primary-container": "#20455f",
+            "secondary-fixed-dim": "#efbf64",
+            "on-secondary-container": "#ffd78e",
+            "surface-container-high": "#282a2c",
+            "on-tertiary": "#482904",
+            "background": "#121415",
+            "on-tertiary-fixed": "#2d1600",
+            "line": "#33424d",
+            "on-surface-variant": "#c2c7cd",
+            "on-primary-fixed-variant": "#254a64",
+            "surface-dim": "#121415",
+            "on-background": "#e2e2e4",
+            "secondary-fixed": "#ffdea5",
+            "on-surface": "#e2e2e4",
+            "surface-tint": "#a6cbea",
+            "tertiary-container": "#d7a575",
+            "tertiary": "#f5c08e",
+            "on-secondary-fixed": "#271900",
+            "on-error": "#690005",
+            "outline": "#8c9197",
+            "primary-fixed": "#cae6ff",
+            "outline-variant": "#42474d",
+            "inverse-on-surface": "#2f3032",
+            "on-primary-fixed": "#001e30",
+            "shade-soft": "#24384a",
+            "alert": "#e5897d",
+            "surface-variant": "#333537",
+            "inverse-primary": "#3e627d",
+            "surface-container-low": "#1a1c1e",
+            "on-error-container": "#ffdad6",
+            "ink": "#d8dfda",
+            "sun": "#e2b45a",
+            "sun-soft": "#3d3423",
+            "ink-soft": "#9aa7ad",
+            "on-tertiary-container": "#5d3a14",
+            "shade": "#8fb3d1",
+            "on-secondary-fixed-variant": "#5d4200",
+            "primary-fixed-dim": "#a6cbea",
+            "surface-bright": "#38393b",
+            "tertiary-fixed-dim": "#f1bc8b",
+            "on-tertiary-fixed-variant": "#633f18",
+            "on-secondary": "#412d00",
+            "tertiary-fixed": "#ffdcbe",
+            "surface-container": "#1e2022",
+            "primary-container": "#8fb3d1"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "gutter": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Archivo"],
+            "data-md": ["Archivo"],
+            "body-sm": ["Archivo"],
+            "headline-md": ["Archivo"],
+            "data-lg": ["Archivo"],
+            "body-lg": ["Archivo"],
+            "body-md": ["Archivo"],
+            "label-md": ["Archivo"],
+            "headline-lg": ["Archivo"]
+          },
+          "fontSize": {
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "data-md": ["28px", { "lineHeight": "36px", "fontWeight": "700" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "data-lg": ["36px", { "lineHeight": "44px", "fontWeight": "700" }],
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "400" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .archivo-wide {
+      font-variation-settings: 'wdth' 118;
+    }
+    .archivo-num {
+      font-variation-settings: 'wdth' 118, 'wght' 700;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-plaster text-ink min-h-screen flex items-center justify-center p-space-lg antialiased">
+<section class="max-w-[760px] w-full bg-sun-soft/60 border-2 border-sun rounded-full p-space-lg sm:p-space-xl">
+<h1 class="font-headline-md text-headline-md text-ink archivo-wide mb-space-md">
+      What your next Rs 1 lakh buys
+    </h1>
+<div class="flex flex-col gap-space-sm mb-space-lg pb-space-md border-b border-line">
+<div class="flex items-baseline gap-space-sm font-body-md text-body-md">
+<span class="text-ink-soft">Adds:</span>
+<span class="text-ink font-medium">3 kW rooftop solar</span>
+</div>
+<div class="flex items-baseline gap-space-sm font-body-md text-body-md">
+<span class="text-ink-soft">Drops:</span>
+<span class="text-ink-soft">window sunshades (<span class="text-ink archivo-num">Rs 92,400</span>)</span>
+</div>
+</div>
+<p class="font-body-md text-body-md text-ink leading-relaxed">
+      Swapping costs
+      <span class="text-sun archivo-num font-headline-sm text-headline-sm mx-0.5">Rs 2.08 lakh</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-paper border border-line text-ink-soft font-label-md text-label-md align-middle mx-1">ASSUMPTION</span>
+      more and cuts the bill by another
+      <span class="text-sun archivo-num font-headline-sm text-headline-sm mx-0.5">Rs 3,100</span>
+      a month (<span class="text-ink archivo-num font-headline-sm text-headline-sm mx-0.5">Rs 37,200</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-paper border border-line text-ink-soft font-label-md text-label-md align-middle mx-1">ASSUMPTION</span>
+      a year), saving another
+      <span class="text-sun archivo-num font-headline-sm text-headline-sm mx-0.5">6.2%</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-shade-soft border border-shade/40 text-primary font-label-md text-label-md align-middle mx-1">SIMULATED</span>
+      of the typical house's electricity.
+    </p>
+</section>
+</body></html>

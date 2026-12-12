@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Use your own electricity bill</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-container": "#ffd78e",
+            "on-error": "#690005",
+            "on-tertiary": "#482904",
+            "tertiary-fixed-dim": "#f1bc8b",
+            "surface-variant": "#333537",
+            "surface-dim": "#121415",
+            "surface-tint": "#a6cbea",
+            "tertiary-fixed": "#ffdcbe",
+            "inverse-surface": "#e2e2e4",
+            "secondary-container": "#7e5b01",
+            "background": "#121415",
+            "surface-container-high": "#282a2c",
+            "shade": "#8fb3d1",
+            "primary-fixed": "#cae6ff",
+            "ink": "#d8dfda",
+            "on-tertiary-container": "#5d3a14",
+            "inverse-on-surface": "#2f3032",
+            "alert": "#e5897d",
+            "surface": "#121415",
+            "shade-soft": "#24384a",
+            "plaster": "#172129",
+            "on-surface": "#e2e2e4",
+            "secondary-fixed": "#ffdea5",
+            "on-primary": "#08344c",
+            "error": "#ffb4ab",
+            "on-surface-variant": "#c2c7cd",
+            "primary-fixed-dim": "#a6cbea",
+            "tertiary-container": "#d7a575",
+            "surface-container-lowest": "#0d0e10",
+            "on-primary-container": "#20455f",
+            "on-secondary-fixed-variant": "#5d4200",
+            "outline": "#8c9197",
+            "tertiary": "#f5c08e",
+            "surface-container-highest": "#333537",
+            "on-error-container": "#ffdad6",
+            "ink-soft": "#9aa7ad",
+            "secondary": "#efbf64",
+            "sun-soft": "#3d3423",
+            "on-secondary-fixed": "#271900",
+            "surface-container-low": "#1a1c1e",
+            "paper": "#1e2a33",
+            "on-primary-fixed-variant": "#254a64",
+            "primary": "#aacfed",
+            "on-background": "#e2e2e4",
+            "secondary-fixed-dim": "#efbf64",
+            "surface-container": "#1e2022",
+            "sun": "#e2b45a",
+            "on-secondary": "#412d00",
+            "surface-bright": "#38393b",
+            "line": "#33424d",
+            "outline-variant": "#42474d",
+            "error-container": "#93000a",
+            "on-tertiary-fixed-variant": "#633f18",
+            "primary-container": "#8fb3d1",
+            "on-primary-fixed": "#001e30",
+            "inverse-primary": "#3e627d",
+            "on-tertiary-fixed": "#2d1600"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2.5rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Archivo"],
+            "body-md": ["Archivo"],
+            "data-md": ["Archivo"],
+            "data-lg": ["Archivo"],
+            "headline-md": ["Archivo"],
+            "headline-sm": ["Archivo"],
+            "body-sm": ["Archivo"],
+            "body-lg": ["Archivo"],
+            "label-md": ["Archivo"]
+          },
+          "fontSize": {
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "data-md": ["28px", { "lineHeight": "36px", "fontWeight": "700" }],
+            "data-lg": ["36px", { "lineHeight": "44px", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["18px", { "lineHeight": "26px", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .gemini-ring {
+      background: linear-gradient(90deg, #4796e3 0%, #9177c7 50%, #ca6673 100%);
+    }
+  </style>
+</head>
+<body class="bg-plaster text-ink antialiased min-h-screen flex items-center justify-center p-6">
+<main class="w-full max-w-[760px] bg-paper border border-line rounded-full p-8 md:p-10">
+<h1 class="font-headline-md text-headline-md text-ink mb-space-lg">
+      Use your own electricity bill
+    </h1>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-gutter items-start">
+<div class="md:col-span-4">
+<div class="rounded-xl border border-line overflow-hidden bg-plaster aspect-[3/4] max-w-[200px]">
+<img class="w-full h-full object-cover" data-alt="A clear, realistic overhead photograph of a Pakistani household electricity bill resting on a dark slate tabletop in soft evening light. The paper bill shows printed billing tables, meter reading numbers, and utility header details in muted tones. The lighting is calm, low-glare, and atmospheric, matching a dark slate and warm dusk aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDyySuubLoZvvULQhjNrFMHi4kxARNcJQxwTcX47pTuyFBtCtQTnki7qcJuodoexY9oiUIynxwZslEREU6GKQIUjGZXwOVnbRXlw04U2kzb1-hf3hKETxMdlB5ipFRQeDZfob4hxGUTY8w0n2L8Tw6nLyo4NGEAM1D5Q033Xk2VEBH791oPsAeIbzMGjkGN3YPJ5pL3J8mUNZzrRr9RIA8TGkpM4oMKJIlin2DANKYkErYUE09-Tc_Xig0N5Nzh_ss"/>
+</div>
+</div>
+<div class="md:col-span-8 flex flex-col justify-between space-y-space-lg">
+<ol aria-label="Bill reading progress" class="space-y-space-md">
+<li class="flex items-start gap-3">
+<span class="material-symbols-outlined text-shade text-[20px] mt-0.5 shrink-0" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-body-md text-body-md text-ink">
+              Photo made smaller for upload
+            </span>
+</li>
+<li aria-current="step" class="flex items-start gap-3">
+<span class="relative flex h-5 w-5 items-center justify-center mt-0.5 shrink-0">
+<span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-shade opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-shade"></span>
+</span>
+<span class="font-body-md text-body-md text-ink font-medium">
+              Gemini is reading the units and the amount
+            </span>
+</li>
+<li class="flex items-start gap-3">
+<span class="relative flex h-5 w-5 items-center justify-center mt-0.5 shrink-0">
+<span class="inline-flex rounded-full h-2 w-2 bg-line"></span>
+</span>
+<span class="font-body-md text-body-md text-ink-soft">
+              You check the numbers before they are used
+            </span>
+</li>
+</ol>
+<p class="font-body-sm text-body-sm text-ink-soft">
+          12 seconds. Reading a bill usually takes 10 to 30 seconds.
+        </p>
+</div>
+</div>
+<div class="mt-space-xl pt-space-lg border-t border-line flex flex-col-reverse sm:flex-row items-center justify-end gap-space-md">
+<button class="min-h-[44px] px-4 rounded-xl font-label-md text-label-md text-ink-soft hover:text-ink transition-colors focus:outline-none focus:ring-3 focus:ring-shade focus:ring-offset-2 focus:ring-offset-paper" type="button">
+        Type the numbers in instead
+      </button>
+<div class="gemini-ring p-[2px] rounded-full opacity-60 cursor-not-allowed">
+<button aria-disabled="true" class="min-h-[44px] px-5 bg-paper rounded-full flex items-center gap-2 font-label-md text-label-md text-ink cursor-not-allowed" disabled="" type="button">
+<span class="material-symbols-outlined text-[18px] text-shade" data-icon="spark" style="font-variation-settings: 'FILL' 1;">spark</span>
+<span>Reading your bill</span>
+</button>
+</div>
+</div>
+</main>
+</body></html>

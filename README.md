@@ -43,6 +43,16 @@ ClimatePlot uses AI and optimisation algorithms to recommend the **best combinat
 - **Budget:** $0. Free and open-source data, APIs and tools only (team rule).
 - **Team:** 4 people (backend, frontend, floater, + 1), all building with AI agents.
 
+## Google tools used
+
+- **Gemini API**: the chat assistant (function calling over the engine, with a number check) and the electricity-bill photo reader (`agent/`).
+- **Firebase**: Hosting (https://climate-plot.web.app), Cloud Firestore for saved plans and chats, Anonymous Auth.
+- **Google Cloud**: Cloud Run runs the API, Secret Manager holds the Gemini key, Cloud Build builds it.
+- **Google Maps Platform**: Maps JavaScript API + Places API (New) for finding the plot and its facing.
+- **Google Earth Engine**: ERA5-Land weather for the hourly simulation tables.
+- **Google OR-Tools**: the CP-SAT optimiser that picks the plan.
+- **Google Stitch**: designed the bill-reading progress panel and the "next Rs 1 lakh" card from our design system. Proof, prompts, exported HTML and screenshots: [`design/stitch/`](design/stitch/README.md).
+
 ## Repo
 
 - `AGENTS.md` / `CLAUDE.md`: rules every AI agent follows (read first).
