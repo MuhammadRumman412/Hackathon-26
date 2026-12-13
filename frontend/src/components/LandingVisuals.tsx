@@ -21,7 +21,7 @@ export function CityTiles({ plans }: { plans: RecommendResponse[] }) {
         const key = plan.inputs.station as StationKey;
         const pct = plan.recommended.saving_pct_SIMULATED;
         return (
-          <li key={key} className="flex flex-col rounded-2xl border border-line bg-paper/80 p-6 backdrop-blur-sm">
+          <li key={key} className="flex flex-col rounded-2xl border border-line bg-paper/90 p-6">
             <div className="flex items-center gap-5">
               <Ring pct={pct} />
               <div>

@@ -784,11 +784,12 @@ export function Topography({
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
-    const ratio = Math.min(settingsRef.current.dpr || window.devicePixelRatio || 1, 2);
+    // No MSAA: the contour lines and markers are antialiased in the shaders, and on a full-window canvas
+    // multisampling is pure fill-rate cost (it held integrated GPUs below 60 fps next to the 3D house).
     const gl = canvas?.getContext("webgl2", {
       alpha: true,
       premultipliedAlpha: true,
-      antialias: ratio < 1.5,
+      antialias: false,
       depth: true,
       stencil: false,
       powerPreference: "high-performance",

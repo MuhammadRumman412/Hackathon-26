@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import { AdditiveBlending, Color, Vector3 } from "three";
@@ -108,7 +108,7 @@ export function Sun({ position }: { position: SunPosition }) {
         color={new Color().lerpColors(LIGHT_LOW, LIGHT_HIGH, warmth)}
         intensity={2.6 * daylight}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
         shadow-camera-left={-shadowExtent}
@@ -202,7 +202,17 @@ export default function HouseScene({
   const [hour, setHour] = useState(15);
   const [season, setSeason] = useState<Season>("june");
   const [playing, setPlaying] = useState(true);
-  const animating = autoPlay && playing && !reducedMotion;
+  // The sun only plays while the view is on screen: every step re-renders the house and its shadows.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return undefined;
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, []);
+  const animating = autoPlay && playing && onScreen && !reducedMotion;
 
   useEffect(() => {
     if (!animating) return;
@@ -232,7 +242,7 @@ export default function HouseScene({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
-      <div className={`relative min-h-[180px] flex-1 ${canvasClassName}`} aria-hidden="true">
+      <div ref={viewRef} className={`relative min-h-[180px] flex-1 ${canvasClassName}`} aria-hidden="true">
         {/* Edges fade into the page so the ground and the sun's glow never end in a hard cut. */}
         {/* data-lenis-prevent-wheel: the wheel zooms the house here instead of also scrolling the page. */}
         <div className="fade-edges absolute inset-0" data-lenis-prevent-wheel>

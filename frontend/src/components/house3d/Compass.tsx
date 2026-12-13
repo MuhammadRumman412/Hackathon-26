@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo } from "react";
+import { MergeStatic } from "./MergeStatic";
 import { COLORS } from "./palette";
 import { radialTexture } from "./radial";
 
@@ -88,7 +89,7 @@ export const Compass = memo(function Compass() {
   const fade = useMemo(() => radialTexture(GROUND_STOPS), []);
   useEffect(() => () => fade.dispose(), [fade]);
   return (
-    <group>
+    <MergeStatic>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow renderOrder={-1}>
         <circleGeometry args={[FADE_RADIUS, 96]} />
         <meshStandardMaterial color={COLORS.ground} roughness={1} alphaMap={fade} transparent depthWrite={false} />
@@ -118,6 +119,6 @@ export const Compass = memo(function Compass() {
       <GroundLetter letter="E" x={LETTER_RADIUS} z={0} />
       <GroundLetter letter="S" x={0} z={LETTER_RADIUS} />
       <GroundLetter letter="W" x={-LETTER_RADIUS} z={0} />
-    </group>
+    </MergeStatic>
   );
 });

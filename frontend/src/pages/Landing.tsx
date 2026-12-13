@@ -95,7 +95,7 @@ export function Landing() {
               <li key={s.key}>
                 <Link
                   to={`/design?city=${s.key}`}
-                  className="group flex h-full flex-col rounded-2xl border border-line bg-paper/80 p-4 backdrop-blur-sm hover:border-shade"
+                  className="group flex h-full flex-col rounded-2xl border border-line bg-paper/90 p-4 hover:border-shade"
                 >
                   <PlanSketch design={d} decorative className="h-32 w-full" />
                   <span className="mt-3 text-xl font-bold [font-variation-settings:'wdth'_118]">{s.city}</span>
@@ -165,7 +165,7 @@ export function Landing() {
         </ol>
       </section>
 
-      <section className="border-t border-line bg-paper/70 backdrop-blur-sm">
+      <section className="border-t border-line bg-paper/85">
         <div className="mx-auto grid max-w-6xl gap-x-10 gap-y-4 px-5 py-8 md:grid-cols-3">
           <p className="text-sm text-ink-soft">
             <Label kind="SIMULATED" /> from the energy model, not your bill.
@@ -184,7 +184,7 @@ export function Landing() {
 
 function Step({ n, title, caption, children }: { n: number; title: string; caption: string; children: ReactNode }) {
   return (
-    <li className="flex flex-col rounded-2xl border border-line bg-paper/80 p-6 backdrop-blur-sm">
+    <li className="flex flex-col rounded-2xl border border-line bg-paper/90 p-6">
       <div className="flex items-baseline gap-3">
         <span className="figure text-2xl text-shade">{n}</span>
         <h3 className="text-lg font-bold">{title}</h3>

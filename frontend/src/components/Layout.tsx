@@ -61,7 +61,7 @@ export function Layout() {
       >
         Skip to content
       </a>
-      <header className="relative z-10 h-16 border-b border-line/80 bg-plaster/70 backdrop-blur-sm">
+      <header className="relative z-10 h-16 border-b border-line/80 bg-plaster/90">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-5 sm:gap-6">
           <Link to="/" className="flex items-center gap-2.5" aria-label="Climate Plot home">
             <Mark />
@@ -109,7 +109,7 @@ export function Layout() {
         </div>
       </header>
       {/* Phones: the header only fits the plan button, so the other pages get their own row. */}
-      <nav aria-label="More pages" className="relative z-10 flex border-b border-line/80 bg-plaster/70 text-sm font-semibold backdrop-blur-sm sm:hidden">
+      <nav aria-label="More pages" className="relative z-10 flex border-b border-line/80 bg-plaster/90 text-sm font-semibold sm:hidden">
         <NavLink
           to="/design"
           className={({ isActive }) =>

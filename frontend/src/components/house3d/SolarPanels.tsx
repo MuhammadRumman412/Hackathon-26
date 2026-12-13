@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 import { DEPTH, HEIGHT, PARAPET_H, ROOF_KEEP_OUT, WIDTH } from "./HouseModel";
+import { MergeStatic } from "./MergeStatic";
 import { COLORS } from "./palette";
 
 // Rooftop solar drawn in the WORLD frame (+Z is south, +X east): the panels face true south at a 20° tilt
@@ -86,7 +87,7 @@ export const SolarPanels = memo(function SolarPanels({ kwp, frontBearing }: { kw
   );
   const lift = (MODULE_L / 2) * Math.sin(TILT);
   return (
-    <group>
+    <MergeStatic>
       {modules.map(([x, z]) => (
         // Positive rotation about X lowers the south (+Z) edge, so the panel faces south.
         <group key={`${x.toFixed(2)},${z.toFixed(2)}`} position={[x, BASE_Y + lift, z]} rotation={[TILT, 0, 0]}>
@@ -100,6 +101,6 @@ export const SolarPanels = memo(function SolarPanels({ kwp, frontBearing }: { kw
           </mesh>
         </group>
       ))}
-    </group>
+    </MergeStatic>
   );
 });

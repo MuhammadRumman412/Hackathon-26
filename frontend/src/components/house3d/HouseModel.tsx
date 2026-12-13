@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { MergeStatic } from "./MergeStatic";
 import { COLORS } from "./palette";
 
 // The backend's reference house, in metres (1 unit = 1 m), dressed as a Pakistani single-storey house:
@@ -254,45 +255,47 @@ export const HouseModel = memo(function HouseModel({ frontAzimuth, wwr, overhang
   );
 
   return (
-    // Local +Z (front) is rotated to point at the requested compass bearing.
-    <group rotation={[0, Math.PI - frontAzimuth, 0]}>
-      <group position={[0, 0, DEPTH / 2]}>
-        <Facade {...long} {...shared} door />
-      </group>
-      <group position={[0, 0, -DEPTH / 2]} rotation={[0, Math.PI, 0]}>
-        <Facade {...long} {...shared} />
-      </group>
-      <group position={[WIDTH / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <Facade {...short} {...shared} />
-      </group>
-      <group position={[-WIDTH / 2, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
-        <Facade {...short} {...shared} />
-      </group>
+    // Local +Z (front) is rotated to point at the requested compass bearing. ~200 boxes, drawn merged.
+    <MergeStatic>
+      <group rotation={[0, Math.PI - frontAzimuth, 0]}>
+        <group position={[0, 0, DEPTH / 2]}>
+          <Facade {...long} {...shared} door />
+        </group>
+        <group position={[0, 0, -DEPTH / 2]} rotation={[0, Math.PI, 0]}>
+          <Facade {...long} {...shared} />
+        </group>
+        <group position={[WIDTH / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <Facade {...short} {...shared} />
+        </group>
+        <group position={[-WIDTH / 2, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <Facade {...short} {...shared} />
+        </group>
 
-      {ring(PLINTH_H / 2, PLINTH_H, 0.08, COLORS.plinth, 0.14)}
-      {ring(HEIGHT - SLAB_T / 2, SLAB_T + 0.06, 0.12, COLORS.trim, 0.2)}
+        {ring(PLINTH_H / 2, PLINTH_H, 0.08, COLORS.plinth, 0.14)}
+        {ring(HEIGHT - SLAB_T / 2, SLAB_T + 0.06, 0.12, COLORS.trim, 0.2)}
 
-      <Block size={[WIDTH - 0.1, 0.04, DEPTH - 0.1]} position={[0, PLINTH_H, 0]} color={COLORS.floor} shadows={false} />
-      <Block size={[WIDTH, SLAB_T, DEPTH]} position={[0, HEIGHT - SLAB_T / 2, 0]} color={COLORS.roof} />
-      {roofInsulated && (
-        <>
-          {/* Insulation board under light roof tiles; its yellow edge shows just inside the parapet. */}
-          <Block
-            size={[2 * outerX - 2 * PARAPET_T, INSULATION_T, 2 * outerZ - 2 * PARAPET_T]}
-            position={[0, HEIGHT + INSULATION_T / 2, 0]}
-            color={COLORS.insulation}
-          />
-          <Block
-            size={[2 * outerX - 2 * PARAPET_T - 0.5, 0.03, 2 * outerZ - 2 * PARAPET_T - 0.5]}
-            position={[0, HEIGHT + INSULATION_T + 0.015, 0]}
-            color={COLORS.roofTile}
-          />
-        </>
-      )}
-      {/* Parapet in the wall colour with a lighter coping on top. */}
-      {ring(HEIGHT + PARAPET_H / 2, PARAPET_H, 0, COLORS.wall, PARAPET_T)}
-      {ring(HEIGHT + PARAPET_H + 0.03, 0.06, 0.03, COLORS.trim, PARAPET_T + 0.06)}
-      <Mumty />
-    </group>
+        <Block size={[WIDTH - 0.1, 0.04, DEPTH - 0.1]} position={[0, PLINTH_H, 0]} color={COLORS.floor} shadows={false} />
+        <Block size={[WIDTH, SLAB_T, DEPTH]} position={[0, HEIGHT - SLAB_T / 2, 0]} color={COLORS.roof} />
+        {roofInsulated && (
+          <>
+            {/* Insulation board under light roof tiles; its yellow edge shows just inside the parapet. */}
+            <Block
+              size={[2 * outerX - 2 * PARAPET_T, INSULATION_T, 2 * outerZ - 2 * PARAPET_T]}
+              position={[0, HEIGHT + INSULATION_T / 2, 0]}
+              color={COLORS.insulation}
+            />
+            <Block
+              size={[2 * outerX - 2 * PARAPET_T - 0.5, 0.03, 2 * outerZ - 2 * PARAPET_T - 0.5]}
+              position={[0, HEIGHT + INSULATION_T + 0.015, 0]}
+              color={COLORS.roofTile}
+            />
+          </>
+        )}
+        {/* Parapet in the wall colour with a lighter coping on top. */}
+        {ring(HEIGHT + PARAPET_H / 2, PARAPET_H, 0, COLORS.wall, PARAPET_T)}
+        {ring(HEIGHT + PARAPET_H + 0.03, 0.06, 0.03, COLORS.trim, PARAPET_T + 0.06)}
+        <Mumty />
+      </group>
+    </MergeStatic>
   );
 });
