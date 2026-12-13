@@ -1,6 +1,7 @@
 import Lenis from "lenis";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { backdropCovered, subscribeBackdrop } from "../lib/backdrop";
 import { ChatLinkContext } from "../lib/chatLink";
 import { Disclaimer } from "./Disclaimer";
 import { AskGeminiButton, GeminiSpark } from "./Gemini";
@@ -40,11 +41,14 @@ export function Layout() {
   useSmoothScroll(pathname);
   const [chatLink, setChatLink] = useState<string | null>(null);
   const terrain = TERRAIN[pathname === "/" ? "landing" : "inner"];
+  // A full-screen 3D view on top (the house walkthrough) pauses the terrain behind it.
+  const covered = useSyncExternalStore(subscribeBackdrop, backdropCovered);
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
       <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
         <Topography
           {...terrain}
+          paused={covered}
           color="#8fb3d1"
           lineCount={22}
           lineWidth={1.1}

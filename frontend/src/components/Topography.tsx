@@ -705,6 +705,8 @@ export interface TopographyProps {
   intro?: boolean;
   lightMode?: boolean;
   dpr?: number;
+  /** Stop drawing (the last frame stays) while something covers the background. */
+  paused?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -739,6 +741,7 @@ export function Topography({
   intro = true,
   lightMode = false,
   dpr,
+  paused = false,
   className = "",
   style,
 }: TopographyProps) {
@@ -777,6 +780,7 @@ export function Topography({
     intro,
     lightMode,
     dpr,
+    paused,
   };
   type Settings = typeof settings;
   const settingsRef = useRef(settings);
@@ -1349,7 +1353,7 @@ export function Topography({
 
     const frame = (now: number) => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || settingsRef.current.paused) return;
       if (!ready) {
         if (gl.isContextLost()) return;
         if (!linked()) {

@@ -9,15 +9,15 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type MutableRefObject,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { AdditiveBlending, Color, MathUtils, Vector3, type CurvePath, type MeshBasicMaterial, type PerspectiveCamera } from "three";
+import { coverBackdrop } from "../../lib/backdrop";
 import { usePrefersReducedMotion } from "../house3d/HouseScene";
 import { radialTexture } from "../house3d/radial";
 import { DAY_OF_YEAR, SEASON_LABEL, formatHour, solarPosition, sunVector, type Season, type SunPosition } from "../house3d/sun";
@@ -30,8 +30,8 @@ import { walkPath } from "./path";
 
 const EYE = 1.55;
 const WALK_SPEED = 1.7; // m/s
-const FLY_SECONDS = 3.6;
-const EXPAND_MS = 700;
+const FLY_SECONDS = 4.4;
+const EXPAND_MS = 900;
 const MIN_HOUR = 5;
 const MAX_HOUR = 19;
 /** Dragging across the whole view turns the body this far (radians); dragging its height tilts the head LOOK_PITCH. */
@@ -191,6 +191,91 @@ function Director({ rigRef, phase, onRoom, design, mapDot }: { rigRef: MutableRe
   return null;
 }
 
+/** The full-screen view's opening out of (and closing back into) the page's 3D box. */
+interface RevealState {
+  /** 0 = only the page box shows, 1 = full screen. */
+  u: number;
+  dir: -1 | 0 | 1;
+  from: DOMRect | null;
+  onDone: (() => void) | null;
+}
+
+/** Cubic ease-in-out, the same feel as the old CSS cubic-bezier(0.65, 0, 0.25, 1) grow. */
+const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
+
+/**
+ * Grows the view from the page box to the screen without ever resizing the canvas (a resize every frame
+ * reallocates the whole render target): the canvas is full screen from the start, a clip opens from the box
+ * outwards, and the camera's frame follows the clip so the house looks exactly like the page view at the start.
+ */
+function Reveal({ stateRef, overlayRef }: { stateRef: MutableRefObject<RevealState>; overlayRef: RefObject<HTMLDivElement> }) {
+  const size = useThree((s) => s.size);
+  useFrame(({ camera }, rawDt) => {
+    const s = stateRef.current;
+    if (s.dir !== 0) {
+      s.u = MathUtils.clamp(s.u + (s.dir * rawDt * 1000) / EXPAND_MS, 0, 1);
+      if (s.u === (s.dir > 0 ? 1 : 0)) {
+        s.dir = 0;
+        const done = s.onDone;
+        s.onDone = null;
+        done?.();
+      }
+    }
+    const cam = camera as PerspectiveCamera;
+    const el = overlayRef.current;
+    const { width: W, height: H } = size;
+    const e = easeInOut(s.u);
+    if (s.from && e < 1) {
+      const x = s.from.left * (1 - e);
+      const y = s.from.top * (1 - e);
+      const w = MathUtils.lerp(s.from.width, W, e);
+      const h = MathUtils.lerp(s.from.height, H, e);
+      if (el) el.style.clipPath = `inset(${y}px ${W - x - w}px ${H - y - h}px ${x}px round ${12 * (1 - e)}px)`;
+      // The clipped box gets the page view's lens and centre; the rest of the canvas extends it.
+      cam.aspect = w / h;
+      cam.setViewOffset(w, h, -x, -y, W, H);
+    } else if (cam.view?.enabled) {
+      cam.clearViewOffset();
+      cam.aspect = W / H;
+      cam.updateProjectionMatrix();
+      if (el) el.style.clipPath = "";
+    }
+  });
+  return null;
+}
+
+/**
+ * Compiles every shader in parallel (KHR_parallel_shader_compile) while the canvas holds its render loop, so
+ * no first draw blocks the page; `onCompiled` starts the loop, `onReady` fires two frames later.
+ */
+function Warmup({ onCompiled, onReady }: { onCompiled: () => void; onReady: () => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  // Latest callbacks, so a parent re-render (the loop starting) never cancels the frames before `onReady`.
+  const callbacks = useRef({ onCompiled, onReady });
+  useEffect(() => {
+    callbacks.current = { onCompiled, onReady };
+  });
+  useEffect(() => {
+    let live = true;
+    let raf = 0;
+    gl.compileAsync(scene, camera).then(() => {
+      if (!live) return;
+      callbacks.current.onCompiled();
+      // Two frames upload the buffers and draw the shadow map behind the still-hidden view.
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => callbacks.current.onReady());
+      });
+    });
+    return () => {
+      live = false;
+      cancelAnimationFrame(raf);
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
 /** The sun for an indoor view: same light as the page viewer, but the glow hides behind walls. */
 function WalkSun({ position, extent }: { position: SunPosition; extent: number }) {
   const daylight = smoothstep(-0.03, 0.12, position.altitude);
@@ -281,12 +366,12 @@ function Hotspots({ design, nav, room, onWalk, onHover, animate, enabled }: { de
       const m = rings.current[k];
       if (m) m.opacity = i === hover ? 1 : pulse;
       const label = labels.current[k];
-      if (label) label.style.visibility = visible ? "visible" : "hidden";
+      if (label) label.style.visibility = enabled && visible ? "visible" : "hidden";
     });
   });
-  if (!enabled) return null;
+  // Mounted (hidden) from the start, so their shaders compile with the rest before the view opens.
   return (
-    <>
+    <group visible={enabled}>
       {near.map((i, k) => {
         const [x, y] = nav.spots[i];
         return (
@@ -324,7 +409,7 @@ function Hotspots({ design, nav, room, onWalk, onHover, animate, enabled }: { de
                 type="button"
                 tabIndex={-1}
                 onClick={() => onWalk(i)}
-                className="whitespace-nowrap rounded-full border border-sun/60 bg-plaster/85 px-2.5 py-1 text-xs font-semibold text-ink shadow hover:bg-sun hover:text-plaster"
+                className="invisible whitespace-nowrap rounded-full border border-sun/60 bg-plaster/85 px-2.5 py-1 text-xs font-semibold text-ink shadow hover:bg-sun hover:text-plaster"
               >
                 {design.rooms[i].name}
               </button>
@@ -332,7 +417,7 @@ function Hotspots({ design, nav, room, onWalk, onHover, animate, enabled }: { de
           </group>
         );
       })}
-    </>
+    </group>
   );
 }
 
@@ -343,7 +428,7 @@ function MiniMap({ design, room, onWalk, dot }: { design: PassiveDesign; room: n
   const pad = 1.2;
   const [x0, x1, y0, y1] = [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...ys) - pad, Math.max(...ys) + pad];
   return (
-    <svg viewBox={`${x0} ${-y1} ${x1 - x0} ${y1 - y0}`} className="h-full w-full" aria-label="Floor plan: choose a room to walk to">
+    <svg viewBox={`${x0} ${-y1} ${x1 - x0} ${y1 - y0}`} className="min-h-0 w-full flex-1" aria-label="Floor plan: choose a room to walk to">
       {design.rooms.map((r, i) => (
         <polygon
           key={i}
@@ -409,9 +494,15 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
   /** Set once leaving starts, so a fly-in still waiting to start never runs. */
   const leaving = useRef(false);
   const [phase, setPhase] = useState<Phase>("opening");
-  const [rect, setRect] = useState(() => from());
-  // Without motion (or without a box to grow from) the house opens full screen at once.
-  const [expanded, setExpanded] = useState(() => reducedMotion || rect === null);
+  // Opens out of the page's 3D box once every shader is compiled (driven per frame by <Reveal>). Without
+  // motion, or without a box to grow from, it opens full screen at once.
+  const [box] = useState(() => from());
+  const reveal = useRef<RevealState>({ u: reducedMotion ? 1 : 0, dir: 0, from: box, onDone: null });
+  const overlay = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const [compiled, setCompiled] = useState(false);
+  /** Lets the moving page background draw again; set while the house covers the whole screen. */
+  const uncover = useRef<(() => void) | null>(null);
   const [room, setRoom] = useState(nav.entry?.room ?? 0);
   const [hour, setHour] = useState(startHour);
   const [season, setSeason] = useState<Season>(startSeason);
@@ -474,23 +565,33 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
     });
   }, [entryPath, center, reducedMotion, faceInto]);
 
-  // Grow from the page's 3D box to the whole screen, then fly in.
-  useEffect(() => {
-    exitButton.current?.focus({ preventScroll: true });
-    const raf = expanded ? 0 : requestAnimationFrame(() => requestAnimationFrame(() => setExpanded(true)));
-    const t = window.setTimeout(flyIn, expanded ? 0 : EXPAND_MS);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t);
+  const onReady = useCallback(() => {
+    // Esc while the shaders were still compiling: the house is already closing.
+    if (leaving.current) return;
+    setReady(true);
+    const r = reveal.current;
+    const opened = () => {
+      uncover.current = coverBackdrop();
+      flyIn();
     };
-    // Runs once on open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (r.u >= 1 || !r.from) opened();
+    else {
+      r.dir = 1;
+      r.onDone = opened;
+    }
+  }, [flyIn]);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setHint(false), 7000);
-    return () => window.clearTimeout(t);
+    exitButton.current?.focus({ preventScroll: true });
+    return () => uncover.current?.();
   }, []);
+
+  // The how-to stays up for a while once you are inside (the open and fly-in take ~6 s on their own).
+  useEffect(() => {
+    if (phase !== "inside") return undefined;
+    const t = window.setTimeout(() => setHint(false), 9000);
+    return () => window.clearTimeout(t);
+  }, [phase]);
 
   // The page underneath stays still while the house is open.
   useEffect(() => {
@@ -552,9 +653,16 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
     leaving.current = true;
     const finish = () => {
       setPhase("closing");
-      setRect(from());
-      setExpanded(false);
-      window.setTimeout(() => onClose({ season, hour }), reducedMotion ? 0 : EXPAND_MS);
+      uncover.current?.();
+      uncover.current = null;
+      const r = reveal.current;
+      r.from = from();
+      if (reducedMotion || !r.from) {
+        onClose({ season, hour });
+        return;
+      }
+      r.dir = -1;
+      r.onDone = () => onClose({ season, hour });
     };
     if (reducedMotion) {
       finish();
@@ -625,135 +733,148 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
   };
 
   const current = design.rooms[room];
-  const style: CSSProperties =
-    expanded || !rect
-      ? { top: 0, left: 0, width: "100vw", height: "100dvh", borderRadius: 0 }
-      : { top: rect.top, left: rect.left, width: rect.width, height: rect.height, borderRadius: 12 };
   const flying = phase === "flying-in" || phase === "flying-out";
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Inside the ${design.name.toLowerCase()}`}
-      data-lenis-prevent
-      className="fixed isolate z-[80] overflow-hidden bg-plaster shadow-2xl"
-      style={{ ...style, transition: reducedMotion ? "none" : `all ${EXPAND_MS}ms cubic-bezier(0.65, 0, 0.25, 1)` }}
-    >
-      <div
-        className="absolute inset-0 touch-none"
-        style={{ cursor: phase !== "inside" ? undefined : dragging ? "grabbing" : overSpot ? "pointer" : "grab" }}
-        onPointerMove={onPointerMove}
-        onPointerDown={(e) => {
-          if (e.button === 0) drag.current = { x: e.clientX, y: e.clientY, moved: false };
-        }}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-      >
-        <Canvas
-          shadows="percentage"
-          flat
-          dpr={[1, 1.5]}
-          camera={{ position: outside.toArray(), fov: FOV, near: 0.1, far: 400 }}
-          gl={{ antialias: true }}
-          // Clicks only test the walk-here spots, not every wall and chair: cheaper, and nothing blocks them.
-          onCreated={({ raycaster }) => raycaster.layers.set(HIT_LAYER)}
-          aria-hidden="true"
+    <>
+      {!ready && box && (
+        <p
+          role="status"
+          className="fixed z-[81] -translate-x-1/2 -translate-y-1/2 rounded-full bg-plaster/90 px-4 py-2 text-sm font-semibold text-ink shadow"
+          style={{ left: box.left + box.width / 2, top: box.top + box.height / 2 }}
         >
-          <WalkSun position={sun} extent={bounds.all + 3} />
-          <Ground />
-          <HouseModel design={design} view="outside" season={season} flows={[]} highlight={null} animateAir={false} walkable />
-          <Furniture design={design} clear={nav.clear} seed={seed} summer={season === "june"} lightsOn={!sunUp} animate={!reducedMotion} />
-          <Hotspots design={design} nav={nav} room={room} onWalk={walkTo} onHover={setOverSpot} animate={!reducedMotion} enabled={phase === "inside"} />
-          <Director rigRef={rigRef} phase={phase} onRoom={setRoom} design={design} mapDot={mapDot} />
-        </Canvas>
-      </div>
-
-      {/* HUD */}
-      <div className={`pointer-events-none absolute inset-0 z-10 transition-opacity duration-500 ${flying || phase === "opening" || phase === "closing" ? "opacity-0" : "opacity-100"}`}>
-        <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-2 sm:left-5 sm:top-5">
-          <button ref={exitButton} type="button" onClick={exit} className={BTN}>
-            <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8}>
-              <path d="M8 4H4v12h4M13 6l4 4-4 4M17 10H8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Exit the house
-          </button>
+          Opening the house…
+        </p>
+      )}
+      <div
+        ref={overlay}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Inside the ${design.name.toLowerCase()}`}
+        data-lenis-prevent
+        // Hidden (but already drawing) until the shaders are ready; <Reveal> then opens the clip.
+        className="fixed inset-0 isolate z-[80] overflow-hidden bg-plaster"
+        style={{ opacity: ready ? 1 : 0 }}
+      >
+        <div
+          className="absolute inset-0 touch-none"
+          style={{ cursor: phase !== "inside" ? undefined : dragging ? "grabbing" : overSpot ? "pointer" : "grab" }}
+          onPointerMove={onPointerMove}
+          onPointerDown={(e) => {
+            if (e.button === 0) drag.current = { x: e.clientX, y: e.clientY, moved: false };
+          }}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        >
+          <Canvas
+            frameloop={compiled ? "always" : "never"}
+            shadows="percentage"
+            flat
+            dpr={[1, 1.5]}
+            camera={{ position: outside.toArray(), fov: FOV, near: 0.1, far: 400 }}
+            gl={{ antialias: true }}
+            // Clicks only test the walk-here spots, not every wall and chair: cheaper, and nothing blocks them.
+            onCreated={({ raycaster }) => raycaster.layers.set(HIT_LAYER)}
+            aria-hidden="true"
+          >
+            <WalkSun position={sun} extent={bounds.all + 3} />
+            <Ground />
+            <HouseModel design={design} view="outside" season={season} flows={[]} highlight={null} animateAir={false} walkable />
+            <Furniture design={design} clear={nav.clear} seed={seed} summer={season === "june"} lightsOn={!sunUp} animate={!reducedMotion} />
+            <Hotspots design={design} nav={nav} room={room} onWalk={walkTo} onHover={setOverSpot} animate={!reducedMotion} enabled={phase === "inside"} />
+            <Director rigRef={rigRef} phase={phase} onRoom={setRoom} design={design} mapDot={mapDot} />
+            <Reveal stateRef={reveal} overlayRef={overlay} />
+            <Warmup onCompiled={() => setCompiled(true)} onReady={onReady} />
+          </Canvas>
         </div>
 
-        <div className="pointer-events-auto absolute right-3 top-[4.25rem] w-[min(22rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-plaster/85 p-3 text-sm text-ink backdrop-blur sm:right-5 sm:top-[4.75rem] lg:top-5">
-          <div className="mb-1 flex items-baseline justify-between gap-3">
-            <label htmlFor={sliderId} className="font-medium">
-              Time of day
-            </label>
-            <output htmlFor={sliderId} className="tabular-nums text-ink-soft">
-              {formatHour(hour)}, {SEASON_LABEL[season]}
-              {!sunUp && " (sun down)"}
-            </output>
+        {/* HUD */}
+        <div className={`pointer-events-none absolute inset-0 z-10 transition-opacity duration-500 ${flying || phase === "opening" || phase === "closing" ? "opacity-0" : "opacity-100"}`}>
+          <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-2 sm:left-5 sm:top-5">
+            <button ref={exitButton} type="button" onClick={exit} className={BTN}>
+              <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path d="M8 4H4v12h4M13 6l4 4-4 4M17 10H8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Exit the house
+            </button>
           </div>
-          <input
-            id={sliderId}
-            type="range"
-            min={MIN_HOUR}
-            max={MAX_HOUR}
-            step={0.25}
-            value={hour}
-            aria-valuetext={`${formatHour(hour)}, ${SEASON_LABEL[season]}`}
-            onChange={(e) => setHour(Number(e.target.value))}
-            className="block h-6 w-full cursor-pointer accent-shade"
-          />
-          <div role="group" aria-label="Day of the year" className="mt-2 inline-flex rounded-full border border-ink/25 p-0.5">
-            {(["june", "december"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={season === s}
-                onClick={() => setSeason(s)}
-                className={`min-h-11 rounded-full px-4 font-medium ${season === s ? "bg-shade text-plaster" : "text-ink hover:bg-ink/10"}`}
-              >
-                {SEASON_LABEL[s]}
-              </button>
-            ))}
-          </div>
-          {/* Phones have no floor plan: pick a room here instead. */}
-          <label className="mt-2 flex items-center gap-2 sm:hidden">
-            <span className="font-medium">Walk to</span>
-            <select
-              value={room}
-              onChange={(e) => walkTo(Number(e.target.value))}
-              className="min-h-11 flex-1 rounded-md border border-line bg-paper px-2 text-ink"
-            >
-              {design.rooms.map((r, i) => (
-                <option key={i} value={i}>
-                  {r.name}
-                </option>
+
+          <div className="pointer-events-auto absolute right-3 top-[4.25rem] w-[min(22rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-plaster/85 p-3 text-sm text-ink backdrop-blur sm:right-5 sm:top-[4.75rem] lg:top-5">
+            <div className="mb-1 flex items-baseline justify-between gap-3">
+              <label htmlFor={sliderId} className="font-medium">
+                Time of day
+              </label>
+              <output htmlFor={sliderId} className="tabular-nums text-ink-soft">
+                {formatHour(hour)}, {SEASON_LABEL[season]}
+                {!sunUp && " (sun down)"}
+              </output>
+            </div>
+            <input
+              id={sliderId}
+              type="range"
+              min={MIN_HOUR}
+              max={MAX_HOUR}
+              step={0.25}
+              value={hour}
+              aria-valuetext={`${formatHour(hour)}, ${SEASON_LABEL[season]}`}
+              onChange={(e) => setHour(Number(e.target.value))}
+              className="block h-6 w-full cursor-pointer accent-shade"
+            />
+            <div role="group" aria-label="Day of the year" className="mt-2 inline-flex rounded-full border border-ink/25 p-0.5">
+              {(["june", "december"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={season === s}
+                  onClick={() => setSeason(s)}
+                  className={`min-h-11 rounded-full px-4 font-medium ${season === s ? "bg-shade text-plaster" : "text-ink hover:bg-ink/10"}`}
+                >
+                  {SEASON_LABEL[s]}
+                </button>
               ))}
-            </select>
-          </label>
-        </div>
-
-        {current && (
-          <div aria-live="polite" className="absolute bottom-3 left-3 max-w-[min(26rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-plaster/85 p-4 text-ink backdrop-blur sm:bottom-5 sm:left-5">
-            <p className="text-lg font-bold">{current.name}</p>
-            <p className="mt-1 text-sm text-ink-soft">{current.why}</p>
+            </div>
+            {/* Phones have no floor plan: pick a room here instead. */}
+            <label className="mt-2 flex items-center gap-2 sm:hidden">
+              <span className="font-medium">Walk to</span>
+              <select
+                value={room}
+                onChange={(e) => walkTo(Number(e.target.value))}
+                className="min-h-11 flex-1 rounded-md border border-line bg-paper px-2 text-ink"
+              >
+                {design.rooms.map((r, i) => (
+                  <option key={i} value={i}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-        )}
 
-        <div className="pointer-events-auto absolute bottom-3 right-3 hidden h-44 w-56 rounded-xl border border-line bg-plaster/85 p-2 backdrop-blur sm:block lg:bottom-5 lg:right-5 lg:h-52 lg:w-64">
-          <MiniMap design={design} room={room} onWalk={walkTo} dot={mapDot} />
+          {current && (
+            <div aria-live="polite" className="absolute bottom-3 left-3 max-w-[min(26rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-plaster/85 p-4 text-ink backdrop-blur sm:bottom-5 sm:left-5">
+              <p className="text-lg font-bold">{current.name}</p>
+              <p className="mt-1 text-sm text-ink-soft">{current.why}</p>
+            </div>
+          )}
+
+          <div className="pointer-events-auto absolute bottom-3 right-3 hidden h-52 w-56 flex-col rounded-xl border border-line bg-plaster/85 p-2 backdrop-blur sm:flex lg:bottom-5 lg:right-5 lg:h-60 lg:w-64">
+            <p className="px-1 pb-1 text-xs font-semibold text-ink-soft">Map: click a room to walk there</p>
+            <MiniMap design={design} room={room} onWalk={walkTo} dot={mapDot} />
+          </div>
+
+          {hint && phase === "inside" && (
+            <p className="absolute left-1/2 top-1/2 -translate-x-1/2 translate-y-16 rounded-full bg-plaster/85 px-4 py-2 text-center text-sm text-ink backdrop-blur">
+              {matchMedia("(pointer: coarse)").matches
+                ? `Drag to look around. Tap a glowing ring${matchMedia("(min-width: 640px)").matches ? " or a room on the map" : ""} to walk there.`
+                : "Click and drag to look around. Click a glowing ring or a room on the map to walk there."}
+            </p>
+          )}
         </div>
-
-        {hint && phase === "inside" && (
-          <p className="absolute left-1/2 top-1/2 -translate-x-1/2 translate-y-16 rounded-full bg-plaster/85 px-4 py-2 text-center text-sm text-ink backdrop-blur">
-            {matchMedia("(pointer: coarse)").matches
-              ? "Drag to look around. Tap a glowing ring to walk there."
-              : "Click and drag to look around. Click a glowing ring to walk there."}
-          </p>
-        )}
+        <p className="sr-only" aria-live="polite">
+          {phase === "inside" ? `You are in the ${current?.name}. Use the floor plan buttons to walk to another room, arrow keys to turn, Escape to leave.` : ""}
+        </p>
       </div>
-      <p className="sr-only" aria-live="polite">
-        {phase === "inside" ? `You are in the ${current?.name}. Use the floor plan buttons to walk to another room, arrow keys to turn, Escape to leave.` : ""}
-      </p>
-    </div>,
+    </>,
     document.body,
   );
 }
