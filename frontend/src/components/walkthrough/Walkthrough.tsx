@@ -424,7 +424,7 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
   const [room, setRoom] = useState(nav.entry?.room ?? 0);
   const [hour, setHour] = useState(startHour);
   const [season, setSeason] = useState<Season>(startSeason);
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
+  const [seed] = useState(() => Math.floor(Math.random() * 1e9));
   const [hint, setHint] = useState(true);
 
   const sun = solarPosition(design.climate.latitude, DAY_OF_YEAR[season], hour);
@@ -680,9 +680,6 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
               <path d="M8 4H4v12h4M13 6l4 4-4 4M17 10H8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             Exit the house
-          </button>
-          <button type="button" onClick={() => setSeed(Math.floor(Math.random() * 1e9))} className={BTN}>
-            Move the furniture
           </button>
         </div>
 
