@@ -98,7 +98,9 @@ export function Design() {
       </nav>
 
       <section aria-labelledby="design-title" className="mt-8 grid gap-8 lg:grid-cols-[1.35fr_1fr]">
-        <div className="min-w-0">
+        {/* From laptop width the house rides along beside the long list of reasons, so it stays in view while
+            each reason lights up its part (and the column under it is never left empty). */}
+        <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="design-title" className="text-xl font-bold">
               {design.name}, {cityName}
@@ -136,7 +138,7 @@ export function Design() {
             onLeave={() => go({ walk: null })}
           />
           <p className="mt-3 text-sm text-ink-soft">
-            Drag to turn it. Move the time and switch between 21 June and 21 December to watch where the sun gets in, or enter the house to walk through its rooms.
+            Drag to turn it. Change the time and day to see where the sun gets in, or enter the house.
           </p>
         </div>
 

@@ -1,5 +1,5 @@
 // "Enter the house": the passive design page's 3D view grows to fill the screen, the camera flies in
-// through the front door, and the visitor looks around with the cursor and walks room to room.
+// through the front door, and the visitor drags to look around and walks room to room.
 // Real scale here (1 unit = 1 m, eye at 1.55 m), the same house geometry as the page viewer, the real
 // sun for the chosen hour and day, and randomly placed furniture.
 import {
@@ -16,7 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Html, useCursor } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import { AdditiveBlending, Color, MathUtils, Vector3, type CurvePath, type MeshBasicMaterial, type PerspectiveCamera } from "three";
 import { usePrefersReducedMotion } from "../house3d/HouseScene";
 import { radialTexture } from "../house3d/radial";
@@ -34,12 +34,11 @@ const FLY_SECONDS = 3.6;
 const EXPAND_MS = 700;
 const MIN_HOUR = 5;
 const MAX_HOUR = 19;
-/** Cursor at the screen edge turns the head this far (radians) either way, and pitch this far. */
-const LOOK_YAW = 1.9;
+/** Dragging across the whole view turns the body this far (radians); dragging its height tilts the head LOOK_PITCH. */
+const DRAG_TURN = 2.4;
 const LOOK_PITCH = 0.6;
-/** Past this share of the half-width, the view keeps turning, so the visitor can look all the way round. */
-const EDGE = 0.8;
-const EDGE_TURN = 1.3; // rad/s at the very edge
+/** A press that moves less than this (px) is a click, not a look-around drag. */
+const CLICK_SLOP = 5;
 /** The page viewer's lens, so the start matches it; inside, a wider one, like standing in a room. */
 const FOV = 38;
 const INSIDE_FOV = 62;
@@ -71,11 +70,10 @@ type Focus = (u: number, out: Vector3) => number;
 /** The camera's state, shared by the HUD (which asks it to walk) and the render loop (which moves it). */
 class Rig {
   pos = new Vector3();
-  /** Heading (radians clockwise from north) and pitch the body faces; the cursor turns the head on top. */
+  /** Heading (radians clockwise from north) and pitch the body faces; dragging tilts the head on top. */
   yaw = 0;
   pitch = 0;
-  look = { x: 0, y: 0, tx: 0, ty: 0 };
-  pointer: "mouse" | "touch" = "mouse";
+  look = { y: 0, ty: 0 };
   curve: CurvePath<Vector3> | null = null;
   duration = 1;
   elapsed = 0;
@@ -130,7 +128,6 @@ function Director({ rigRef, phase, onRoom, design, mapDot }: { rigRef: MutableRe
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const rig = rigRef.current;
-    const free = phase === "inside" && !rig.moving;
     const { look } = rig;
     if (rig.curve) {
       // Real time, so a slow or throttled frame rate still arrives on time (smoothing uses the clamped dt).
@@ -166,15 +163,9 @@ function Director({ rigRef, phase, onRoom, design, mapDot }: { rigRef: MutableRe
       }
     }
 
-    // Head turn follows the cursor; while flying it settles back to straight ahead.
+    // Head tilt follows the drag; while flying it settles back to level.
     const k = 1 - Math.exp(-dt * 5);
-    const inside = phase === "inside";
-    look.x += ((inside ? look.tx : 0) - look.x) * k;
-    look.y += ((inside ? look.ty : 0) - look.y) * k;
-    if (free && rig.pointer === "mouse" && Math.abs(look.tx) > EDGE) {
-      rig.turnTo = null;
-      rig.yaw += Math.sign(look.tx) * ((Math.abs(look.tx) - EDGE) / (1 - EDGE)) * EDGE_TURN * dt;
-    }
+    look.y += ((phase === "inside" ? look.ty : 0) - look.y) * k;
 
     const camera = state.camera as PerspectiveCamera;
     camera.position.copy(rig.pos);
@@ -182,7 +173,7 @@ function Director({ rigRef, phase, onRoom, design, mapDot }: { rigRef: MutableRe
       camera.fov = rig.fov;
       camera.updateProjectionMatrix();
     }
-    const yaw = rig.yaw + look.x * (rig.pointer === "mouse" ? LOOK_YAW : 0);
+    const yaw = rig.yaw;
     const pitch = MathUtils.clamp(rig.pitch + look.y * LOOK_PITCH, -1.2, 1.2);
     aim(camera, yaw, pitch);
 
@@ -264,7 +255,7 @@ function Ground() {
 }
 
 /** Glowing floor rings in the rooms next door; click one (or its label) to walk there. */
-function Hotspots({ design, nav, room, onWalk, animate, enabled }: { design: PassiveDesign; nav: Nav; room: number; onWalk: (i: number) => void; animate: boolean; enabled: boolean }) {
+function Hotspots({ design, nav, room, onWalk, onHover, animate, enabled }: { design: PassiveDesign; nav: Nav; room: number; onWalk: (i: number) => void; onHover: (over: boolean) => void; animate: boolean; enabled: boolean }) {
   const near = useMemo(() => {
     const out = new Set<number>();
     for (const l of nav.links) {
@@ -278,7 +269,7 @@ function Hotspots({ design, nav, room, onWalk, animate, enabled }: { design: Pas
   /** Whether each spot is in plain sight (not behind a wall), so labels don't show through walls. */
   const seen = useRef<boolean[]>([]);
   const [hover, setHover] = useState(-1);
-  useCursor(hover >= 0);
+  useEffect(() => onHover(enabled && hover >= 0), [enabled, hover, onHover]);
   useFrame(({ clock, camera }) => {
     const pulse = animate ? 0.55 + 0.35 * Math.sin(clock.elapsedTime * 3) : 0.8;
     const from: Pt = [camera.position.x, -camera.position.z];
@@ -426,6 +417,8 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
   const [season, setSeason] = useState<Season>(startSeason);
   const [seed] = useState(() => Math.floor(Math.random() * 1e9));
   const [hint, setHint] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const [overSpot, setOverSpot] = useState(false);
 
   const sun = solarPosition(design.climate.latitude, DAY_OF_YEAR[season], hour);
   const sunUp = sun.altitude > 0;
@@ -606,22 +599,29 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
     return () => window.removeEventListener("keydown", onKey);
   }, [exit, phase]);
 
-  // Cursor position turns the head; on touch, dragging turns the body.
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  // Press and drag (mouse, finger or pen) to look around: sideways turns the body, up and down tilts the head.
+  // A press that barely moves stays a click, so the glowing rings still work; a real drag captures the pointer.
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const endDrag = () => {
+    drag.current = null;
+    setDragging(false);
+  };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < CLICK_SLOP) return;
+      d.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDragging(true);
+    }
     const box = e.currentTarget.getBoundingClientRect();
     const rig = rigRef.current;
-    if (e.pointerType === "mouse") {
-      rig.pointer = "mouse";
-      rig.look.tx = MathUtils.clamp(((e.clientX - box.left) / box.width) * 2 - 1, -1, 1);
-      rig.look.ty = MathUtils.clamp(-(((e.clientY - box.top) / box.height) * 2 - 1), -1, 1);
-    } else if (drag.current) {
-      rig.pointer = "touch";
-      rig.turnTo = null;
-      rig.yaw -= ((e.clientX - drag.current.x) / box.width) * 2.4;
-      rig.look.ty = MathUtils.clamp(rig.look.ty + ((e.clientY - drag.current.y) / box.height) * 2, -1, 1);
-      drag.current = { x: e.clientX, y: e.clientY };
-    }
+    rig.turnTo = null;
+    rig.yaw -= ((e.clientX - d.x) / box.width) * DRAG_TURN;
+    rig.look.ty = MathUtils.clamp(rig.look.ty + ((e.clientY - d.y) / box.height) * 2, -1, 1);
+    d.x = e.clientX;
+    d.y = e.clientY;
   };
 
   const current = design.rooms[room];
@@ -642,16 +642,13 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
     >
       <div
         className="absolute inset-0 touch-none"
+        style={{ cursor: phase !== "inside" ? undefined : dragging ? "grabbing" : overSpot ? "pointer" : "grab" }}
         onPointerMove={onPointerMove}
         onPointerDown={(e) => {
-          if (e.pointerType !== "mouse") drag.current = { x: e.clientX, y: e.clientY };
+          if (e.button === 0) drag.current = { x: e.clientX, y: e.clientY, moved: false };
         }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
-        onPointerLeave={(e) => {
-          // Over the HUD the view holds still: no edge turning while reaching for a button or the plan.
-          if (e.pointerType === "mouse") rigRef.current.look.tx = MathUtils.clamp(rigRef.current.look.tx, -EDGE, EDGE);
-        }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
       >
         <Canvas
           shadows="percentage"
@@ -667,7 +664,7 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
           <Ground />
           <HouseModel design={design} view="outside" season={season} flows={[]} highlight={null} animateAir={false} walkable />
           <Furniture design={design} clear={nav.clear} seed={seed} summer={season === "june"} lightsOn={!sunUp} animate={!reducedMotion} />
-          <Hotspots design={design} nav={nav} room={room} onWalk={walkTo} animate={!reducedMotion} enabled={phase === "inside"} />
+          <Hotspots design={design} nav={nav} room={room} onWalk={walkTo} onHover={setOverSpot} animate={!reducedMotion} enabled={phase === "inside"} />
           <Director rigRef={rigRef} phase={phase} onRoom={setRoom} design={design} mapDot={mapDot} />
         </Canvas>
       </div>
@@ -749,7 +746,7 @@ export default function Walkthrough({ design, season: startSeason, hour: startHo
           <p className="absolute left-1/2 top-1/2 -translate-x-1/2 translate-y-16 rounded-full bg-plaster/85 px-4 py-2 text-center text-sm text-ink backdrop-blur">
             {matchMedia("(pointer: coarse)").matches
               ? "Drag to look around. Tap a glowing ring to walk there."
-              : "Move the mouse to look around. Click a glowing ring to walk there."}
+              : "Click and drag to look around. Click a glowing ring to walk there."}
           </p>
         )}
       </div>
