@@ -229,7 +229,7 @@ function ResultBody({ data, request }: { data: RecommendResponse; request: Recom
 
       <section id="house" aria-labelledby="build-title" className="grid scroll-mt-20 gap-8 lg:grid-cols-[1.15fr_1fr]">
         <div>
-          <h2 className="mb-3 text-xl font-bold">Your house in 3D</h2>
+          <h2 className="mb-3 text-xl font-bold">Your house in 3D based on your plannings</h2>
           <House3D
             options={shown.options}
             lat={station(request.station).lat}
@@ -738,7 +738,7 @@ function WalkInside({ city, plan }: { city: RecommendRequest["station"]; plan: s
     <div className="mt-4 grid items-center gap-4 rounded-xl border border-sun/45 bg-sun-soft/60 p-4 sm:grid-cols-[7.5rem_1fr]">
       <PlanSketch design={design} decorative className="hidden h-24 w-full sm:block" />
       <div>
-        <h3 className="text-lg font-bold text-balance">Walk inside a house built for {cityName(city)}'s sun</h3>
+        <h3 className="text-lg font-bold text-balance">Walk inside an optimal house built for {cityName(city)}'s sun</h3>
         <p className="mt-1 text-sm text-ink-soft">
           The {design.name.toLowerCase()}, furnished. Go room by room and watch where the sun gets in on 21 June and
           21 December.
