@@ -2,7 +2,7 @@
 
 **Team:** Null pointers (Ibrahim Imran, team lead; Muhammad Rumman; Arham Kamran)
 **Event:** GDG hackathon, Institute of Space Technology (IST), Islamabad, December 2026
-**Live:** https://climate-plot.web.app (Firebase Hosting + Cloud Run), mirror https://climate-plot.vercel.app
+**Live:** https://climate-plot.vercel.app (website + API). The Firebase Hosting + Cloud Run copy at https://climate-plot.web.app ran on the event credits; since they ended (13 Dec) its API is offline.
 **Code:** https://github.com/MuhammadRumman412/Hackathon-26
 
 ## 1. The problem
