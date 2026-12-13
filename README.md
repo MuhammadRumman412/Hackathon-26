@@ -7,7 +7,7 @@ Built for the GDG hackathon at the Institute of Space Technology (IST), Islamaba
 | | |
 |---|---|
 | **Live app** | **https://climate-plot.vercel.app** (website + API). The Firebase Hosting + Cloud Run copy at https://climate-plot.web.app ran on the BuilderSpace event credits; since those ended (13 Dec) its API is offline, so use the Vercel link. |
-| **Demo video** | [Watch the demo video](docs/demo/climate-plot-demo.mp4) |
+| **Demo video** | [Download the demo video (MP4, 2:41)](https://github.com/MuhammadRumman412/Hackathon-26/raw/main/docs/demo/climate-plot-demo.mp4) |
 | **LinkedIn announcement** | https://lnkd.in/p/dJFQJzgU |
 | **Documentation** | [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) |
 | **Architecture** | [docs/architecture.svg](docs/architecture.svg) |
